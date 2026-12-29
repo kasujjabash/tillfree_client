@@ -8,8 +8,8 @@ export function Page({ children, className, width = "default" }: { children: Rea
   return (
     <div
       className={cn(
-        "mx-auto w-full px-4 py-5 sm:px-6 sm:py-6 lg:px-8",
-        width === "default" && "max-w-[1280px]",
+        "mx-auto w-full px-4 pt-1 pb-6 md:pr-6 md:pl-2",
+        width === "default" && "max-w-[1640px]",
         width === "narrow" && "max-w-[760px]",
         className,
       )}
@@ -31,12 +31,12 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between", className)}>
+    <div className={cn("mb-4 flex flex-col gap-3 lg:flex-row lg:items-center sm:justify-between", className)}>
       <div className="min-w-0">
-        <h1 className="text-page-title">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-body text-muted-foreground">{description}</p>}
+        <h1 className="font-display text-[24px] leading-8 font-semibold tracking-[-0.01em]">{title}</h1>
+        {description && <p className="mt-1 max-w-3xl text-[13px] leading-[18px] text-secondary-foreground">{description}</p>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2.5">{actions}</div>}
     </div>
   );
 }

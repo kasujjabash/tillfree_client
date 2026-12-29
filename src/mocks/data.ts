@@ -3,11 +3,11 @@
  *
  * Every organisation, person and figure in this file is fictional. This module
  * is loaded only when NEXT_PUBLIC_API_MODE=mock (via a dynamic import in
- * lib/api/client.ts) and the app shows a "Sample data" label while it is in use.
+ * lib/api/client.ts).
  */
 import type { Member, OrganisationRole } from "@/features/memberships/types";
 import type { AppNotification } from "@/features/notifications/types";
-import type { BusinessOverview, HealthcareOverview } from "@/features/overview/types";
+import type { BusinessOverview } from "@/features/overview/types";
 import type { Branch, MyMembership, Organisation, User, WorkspaceAccess } from "@/types/api";
 
 export const DEMO_CREDENTIALS = { email: "amina@example.com", password: "demo-password" };
@@ -39,13 +39,26 @@ const nile: Organisation = {
 
 const kijani: Organisation = {
   id: "0193a000-0000-7000-8000-0000000000b1",
-  name: "Kijani Home Health",
-  legal_name: "Kijani Home Health Services Ltd",
-  slug: "kijani-home-health",
-  country_code: "KE",
-  base_currency: "KES",
-  default_timezone: "Africa/Nairobi",
-  default_locale: "en-KE",
+  name: "Kijani Medical Centre",
+  legal_name: "Kijani Medical Centre Ltd",
+  slug: "kijani-medical-centre",
+  country_code: "UG",
+  base_currency: "UGX",
+  default_timezone: "Africa/Kampala",
+  default_locale: "en-UG",
+  industries: ["healthcare"],
+  status: "active",
+};
+
+const kirabo: Organisation = {
+  id: "0193a000-0000-7000-8000-0000000000d1",
+  name: "Kirabo Home Health",
+  legal_name: "Kirabo Home Health Ltd",
+  slug: "kirabo-home-health",
+  country_code: "UG",
+  base_currency: "UGX",
+  default_timezone: "Africa/Kampala",
+  default_locale: "en-UG",
   industries: ["healthcare"],
   status: "active",
 };
@@ -70,15 +83,21 @@ const nileBranches: Branch[] = [
 ];
 
 const kijaniBranches: Branch[] = [
-  { id: "0193a000-0000-7000-8000-0000000001b1", code: "WL", name: "Westlands", country_code: "KE", timezone: "Africa/Nairobi", is_active: true },
-  { id: "0193a000-0000-7000-8000-0000000001b2", code: "KL", name: "Kilimani", country_code: "KE", timezone: "Africa/Nairobi", is_active: true },
+  { id: "0193a000-0000-7000-8000-0000000001b1", code: "NTD", name: "Ntinda", country_code: "UG", timezone: "Africa/Kampala", is_active: true },
+  { id: "0193a000-0000-7000-8000-0000000001b2", code: "KSG", name: "Kansanga", country_code: "UG", timezone: "Africa/Kampala", is_active: true },
+];
+
+const kiraboBranches: Branch[] = [
+  { id: "0193a000-0000-7000-8000-0000000001d1", code: "KOL", name: "Kololo", country_code: "UG", timezone: "Africa/Kampala", is_active: true },
+  { id: "0193a000-0000-7000-8000-0000000001d2", code: "NAG", name: "Naguru", country_code: "UG", timezone: "Africa/Kampala", is_active: true },
 ];
 
 const role = (id: string, key: string, name: string) => ({ id, key, name });
 
 export const myMemberships: MyMembership[] = [
   { id: "m-nile", status: "active", organisation: summary(nile), roles: [role("r-owner", "owner", "Owner")] },
-  { id: "m-kijani", status: "active", organisation: summary(kijani), roles: [role("r-coord", "care_coordinator", "Care coordinator")] },
+  { id: "m-kijani", status: "active", organisation: summary(kijani), roles: [role("r-fm", "facility_manager", "Facility manager")] },
+  { id: "m-kirabo", status: "active", organisation: summary(kirabo), roles: [role("r-admin-k", "administrator", "Organisation Administrator")] },
   { id: "m-lakeview", status: "invited", organisation: summary(lakeview), roles: [role("r-mgr", "manager", "Manager")] },
 ];
 
@@ -118,7 +137,7 @@ export const accessByOrganisation: Record<string, WorkspaceAccess> = {
       "business.inventory",
       "business.procurement",
       "business.expenses",
-      "business.finance",
+      "platform.finance",
     ],
     permissions: [
       ...PLATFORM_PERMISSIONS,
@@ -130,7 +149,20 @@ export const accessByOrganisation: Record<string, WorkspaceAccess> = {
       "procurement.supplier.view",
       "procurement.order.view",
       "business.expense.view",
-      "finance.ledger.view",
+      "finance.report.view",
+      "organisations.branch.create",
+      "organisations.settings.update",
+      "documents.file.upload",
+      "subscriptions.subscription.update",
+      "integrations.connection.manage",
+      "business.customer.create",
+      "business.sale.create",
+      "business.invoice.create",
+      "business.product.create",
+      "inventory.adjustment.create",
+      "procurement.supplier.create",
+      "procurement.order.create",
+      "business.expense.create",
     ],
     branches: nileBranches,
     all_branches: true,
@@ -138,35 +170,87 @@ export const accessByOrganisation: Record<string, WorkspaceAccess> = {
   [kijani.id]: {
     organisation: kijani,
     membership_id: "m-kijani",
-    roles: [role("r-coord", "care_coordinator", "Care coordinator")],
-    // No pharmacy, billing or clinical-encounter modules on this plan.
+    roles: [role("r-fm", "facility_manager", "Facility manager")],
     modules: [
       "platform.documents",
+      "platform.finance",
+      "platform.reports",
       "healthcare.patients",
       "healthcare.scheduling",
-      "healthcare.home_care",
-      "healthcare.bedside_care",
+      "healthcare.outpatient",
+      "healthcare.inpatient",
       "healthcare.laboratory",
-      "healthcare.delivery",
+      "healthcare.pharmacy",
+      "healthcare.imaging",
+      "healthcare.billing",
       "healthcare.workforce",
     ],
-    // A coordinator: can see people but not invite; no settings, audit or subscription access.
+    // A facility manager at one branch: operations and finance, people visible but no
+    // invitations, settings, audit or subscription access.
     permissions: [
       "organisations.membership.view",
       "organisations.branch.view",
       "documents.file.view",
+      "reports.report.view",
+      "finance.report.view",
       "healthcare.patient.read",
       "healthcare.appointment.view",
       "healthcare.visit.view",
-      "healthcare.assignment.view",
+      "healthcare.admission.view",
       "healthcare.lab_request.view",
-      "healthcare.delivery.view",
-      "healthcare.professional.view",
+      "healthcare.dispensing.view",
+      "healthcare.imaging.view",
+      "healthcare.billing.view",
       "healthcare.rota.view",
+      "healthcare.patient.create",
+      "healthcare.appointment.create",
+      "healthcare.visit.create",
+      "healthcare.admission.create",
+      "healthcare.lab_request.create",
+      "healthcare.dispensing.create",
+      "healthcare.imaging.create",
+      "healthcare.billing.create",
+      "healthcare.rota.manage",
     ],
     branches: [kijaniBranches[0]],
     all_branches: false,
   },
+};
+
+accessByOrganisation[kirabo.id] = {
+  organisation: kirabo,
+  membership_id: "m-kirabo",
+  roles: [role("r-admin-k", "administrator", "Organisation Administrator")],
+  modules: [
+    "platform.documents",
+    "platform.finance",
+    "platform.reports",
+    "platform.integrations",
+    "healthcare.patients",
+    "healthcare.scheduling",
+    "healthcare.home_care",
+    "healthcare.bedside_care",
+    "healthcare.workforce",
+    "healthcare.laboratory",
+    "healthcare.pharmacy",
+    "healthcare.clinical_records",
+    "healthcare.billing",
+  ],
+  permissions: [
+    ...PLATFORM_PERMISSIONS,
+    "organisations.branch.create",
+    "organisations.settings.update",
+    "documents.file.upload",
+    "subscriptions.subscription.update",
+    "integrations.connection.manage",
+    ...accessByOrganisation[kijani.id].permissions.filter((p) => p.startsWith("healthcare.")),
+    "healthcare.home_visit.view",
+    "healthcare.bedside_care.view",
+    "healthcare.record.view",
+    "finance.report.view",
+  ],
+  branches: kiraboBranches,
+  all_branches: true,
 };
 
 // ─── Roles ──────────────────────────────────────────────────────────────────
@@ -182,12 +266,17 @@ export const rolesByOrganisation: Record<string, OrganisationRole[]> = {
   ],
   [kijani.id]: [
     { id: "r-admin-k", key: "administrator", name: "Administrator", description: "Manages people, branches and settings. No clinical access.", sensitivity: "sensitive" },
-    { id: "r-coord", key: "care_coordinator", name: "Care coordinator", description: "Schedules visits and assigns care teams.", sensitivity: "clinical" },
-    { id: "r-nurse", key: "nurse", name: "Nurse", description: "Records visits and observations for assigned patients.", sensitivity: "clinical" },
-    { id: "r-clin", key: "clinician", name: "Clinician", description: "Clinical notes, prescriptions and lab requests.", sensitivity: "clinical" },
-    { id: "r-rider", key: "delivery_rider", name: "Delivery rider", description: "Sees delivery addresses for assigned runs only.", sensitivity: "standard" },
+    { id: "r-fm", key: "facility_manager", name: "Facility manager", description: "Runs a facility: schedules, wards, stock and finance.", sensitivity: "clinical" },
+    { id: "r-doc", key: "doctor", name: "Doctor", description: "Consultations, prescriptions, lab and imaging requests.", sensitivity: "clinical" },
+    { id: "r-nurse", key: "nurse", name: "Nurse", description: "Triage, ward care and observations.", sensitivity: "clinical" },
+    { id: "r-lab", key: "lab_technician", name: "Lab technician", description: "Receives samples and records results.", sensitivity: "clinical" },
+    { id: "r-pharm", key: "pharmacist", name: "Pharmacist", description: "Dispenses prescriptions and manages drug stock.", sensitivity: "clinical" },
+    { id: "r-bill", key: "billing_clerk", name: "Billing clerk", description: "Patient bills, payments and insurance claims.", sensitivity: "sensitive" },
+    { id: "r-recep", key: "receptionist", name: "Receptionist", description: "Registers patients and books appointments.", sensitivity: "standard" },
   ],
 };
+
+rolesByOrganisation[kirabo.id] = rolesByOrganisation[kijani.id];
 
 // ─── Members ────────────────────────────────────────────────────────────────
 
@@ -202,16 +291,16 @@ function seeded(seed: number) {
   };
 }
 
-function buildMembers(orgId: string, count: number, seed: number, domain: string): Member[] {
+function buildMembers(orgId: string, count: number, seed: number, domain: string, first: { full_name: string; email: string } = demoUser): Member[] {
   const rand = seeded(seed);
   const roles = rolesByOrganisation[orgId];
-  const branches = orgId === nile.id ? nileBranches : kijaniBranches;
-  const departments = orgId === nile.id ? ["Sales", "Stores", "Finance", "Operations"] : ["Home care", "Clinical", "Logistics", "Administration"];
+  const branches = orgId === nile.id ? nileBranches : orgId === kirabo.id ? kiraboBranches : kijaniBranches;
+  const departments = orgId === nile.id ? ["Sales", "Stores", "Finance", "Operations"] : ["Outpatients", "Wards", "Laboratory", "Pharmacy", "Administration"];
   const now = Date.now();
   const members: Member[] = [];
   for (let i = 0; i < count; i++) {
     // Step through name combinations so no two members share a name.
-    const first = FIRST[(i * 7 + seed) % FIRST.length];
+    const given = FIRST[(i * 7 + seed) % FIRST.length];
     const last = LAST[(i * 3 + seed * 5) % LAST.length];
     rand();
     rand();
@@ -226,9 +315,9 @@ function buildMembers(orgId: string, count: number, seed: number, domain: string
       id: `${orgId.slice(-2)}-mem-${String(i + 1).padStart(3, "0")}`,
       user: {
         id: `${orgId.slice(-2)}-usr-${i + 1}`,
-        full_name: i === 0 ? demoUser.full_name : `${first} ${last}`,
-        email: i === 0 ? demoUser.email : `${first}.${last}${i}@${domain}`.toLowerCase(),
-        phone_e164: rand() < 0.8 ? `${orgId === nile.id ? "+2567" : "+2547"}${String(Math.floor(rand() * 1e8)).padStart(8, "0")}` : null,
+        full_name: i === 0 ? first.full_name : `${given} ${last}`,
+        email: i === 0 ? first.email : `${given}.${last}${i}@${domain}`.toLowerCase(),
+        phone_e164: rand() < 0.8 ? `+2567${String(Math.floor(rand() * 1e8)).padStart(8, "0")}` : null,
       },
       status,
       role_assignments: [
@@ -244,19 +333,28 @@ function buildMembers(orgId: string, count: number, seed: number, domain: string
 
 export const membersByOrganisation: Record<string, Member[]> = {
   [nile.id]: buildMembers(nile.id, 46, 7, "nilevalley.example"),
-  [kijani.id]: buildMembers(kijani.id, 23, 11, "kijanihealth.example"),
+  [kijani.id]: buildMembers(kijani.id, 38, 11, "kijanimedical.example"),
+  [kirabo.id]: buildMembers(kirabo.id, 27, 19, "kirabohealth.example", { full_name: "Sarah Namuli", email: "sarah@example.com" }),
 };
 
 // ─── Overview ───────────────────────────────────────────────────────────────
 
-function todayAt(hours: number, minutes: number, utcOffsetHours: number) {
-  const d = new Date();
-  d.setUTCHours(hours - utcOffsetHours, minutes, 0, 0);
-  return d.toISOString();
-}
-
 function hoursFromNow(h: number) {
   return new Date(Date.now() + h * 36e5).toISOString();
+}
+
+/** Twelve-month sales curve: this year up to the current month, last year in full. */
+function salesByMonth(scale: number): BusinessOverview["sales_by_month"] {
+  const now = new Date();
+  const year = now.getFullYear();
+  const base = [61, 58, 66, 70, 68, 74, 79, 77, 83, 88, 92, 104];
+  const prev = [52, 50, 57, 59, 61, 63, 66, 68, 70, 73, 78, 90];
+  const rows: BusinessOverview["sales_by_month"] = [];
+  for (let m = 0; m <= now.getMonth(); m++) {
+    const money = (n: number) => ({ amount: String(Math.round((n * 1_000_000 * scale) / 1000) * 1000), currency: "UGX" });
+    rows.push({ month: `${year}-${String(m + 1).padStart(2, "0")}-01`, current: money(base[m] * 1.6), previous: money(prev[m] * 1.6) });
+  }
+  return rows;
 }
 
 export function businessOverview(branchId: string | null): BusinessOverview {
@@ -278,6 +376,27 @@ export function businessOverview(branchId: string | null): BusinessOverview {
       { id: "a4", kind: "expiring_stock", title: "5 batches expire within 30 days", detail: "Earliest: Infant formula 400 g, batch 24-117", severity: "medium", due_at: null, target: "inventory" },
       { id: "a5", kind: "expense", title: "3 expense claims to review", detail: "Fuel and delivery costs, submitted this week", severity: "low", due_at: null, target: "expenses" },
     ],
+    sales_by_month: salesByMonth(scale),
+    expenses_this_month: {
+      total: ugx(9_860_000),
+      categories: [
+        { key: "stock_purchases", label: "Stock purchases", amount: ugx(4_420_000) },
+        { key: "salaries", label: "Salaries", amount: ugx(2_650_000) },
+        { key: "rent", label: "Rent & utilities", amount: ugx(1_180_000) },
+        { key: "transport", label: "Transport & fuel", amount: ugx(860_000) },
+        { key: "marketing", label: "Marketing", amount: ugx(410_000) },
+        { key: "other", label: "Other", amount: ugx(340_000) },
+      ],
+    },
+    stock_alerts: [
+      { id: "st1", sku: "MF-10KG", name: "Maize flour 10 kg", on_hand: 0, reorder_level: 40, status: "out" },
+      { id: "st2", sku: "CO-3L", name: "Cooking oil 3 L", on_hand: 0, reorder_level: 30, status: "out" },
+      { id: "st3", sku: "SG-2KG", name: "Sugar 2 kg", on_hand: 12, reorder_level: 50, status: "low" },
+      { id: "st4", sku: "RC-5KG", name: "Rice 5 kg", on_hand: 18, reorder_level: 35, status: "low" },
+      { id: "st5", sku: "SP-BAR", name: "Laundry soap bar", on_hand: 26, reorder_level: 60, status: "low" },
+    ],
+    stock_alerts_total: Math.round(10 * scale) || 5,
+    recent_sales_total_today: Math.round(37 * scale),
     recent_sales: totals.map((t, i) => ({
       id: `s${i}`,
       reference: `RCT-${String(20931 - i).padStart(6, "0")}`,
@@ -291,50 +410,31 @@ export function businessOverview(branchId: string | null): BusinessOverview {
   };
 }
 
-export function healthcareOverview(canReadPatients: boolean): HealthcareOverview {
-  const patient = (name: string) => (canReadPatients ? { display_name: name } : null);
-  const rows: HealthcareOverview["appointments_today"] = [
-    { id: "ap1", starts_at: todayAt(8, 0, 3), patient: patient("Wairimu K."), service: "Wound care review", setting: "home", professional_name: "Nurse Achieng Otieno", status: "completed" },
-    { id: "ap2", starts_at: todayAt(9, 30, 3), patient: patient("Otieno M."), service: "Post-discharge check", setting: "home", professional_name: "Nurse Achieng Otieno", status: "completed" },
-    { id: "ap3", starts_at: todayAt(10, 0, 3), patient: patient("Njoroge P."), service: "Physiotherapy session", setting: "facility", professional_name: "Kevin Mutua", status: "in_progress" },
-    { id: "ap4", starts_at: todayAt(11, 15, 3), patient: patient("Chebet A."), service: "Diabetes follow-up", setting: "virtual", professional_name: "Dr. Faith Kariuki", status: "checked_in" },
-    { id: "ap5", starts_at: todayAt(13, 0, 3), patient: patient("Kamau J."), service: "Palliative care visit", setting: "home", professional_name: "Nurse Ruth Wanjiru", status: "scheduled" },
-    { id: "ap6", starts_at: todayAt(14, 30, 3), patient: patient("Akinyi L."), service: "Antenatal home visit", setting: "home", professional_name: "Midwife Esther Kemunto", status: "scheduled" },
-    { id: "ap7", starts_at: todayAt(15, 0, 3), patient: patient("Mwangi D."), service: "Medication review", setting: "facility", professional_name: "Dr. Faith Kariuki", status: "cancelled" },
-    { id: "ap8", starts_at: todayAt(16, 30, 3), patient: patient("Wanjiku S."), service: "Catheter change", setting: "home", professional_name: "Nurse Ruth Wanjiru", status: "scheduled" },
-  ];
-  return {
-    as_of: new Date().toISOString(),
-    business_date: new Date().toISOString().slice(0, 10),
-    appointments_today: rows,
-    counts: {
-      home_visits_next_7d: 46,
-      bedside_assignments_active: 7,
-      professionals_on_duty: 11,
-      professionals_rostered_today: 13,
-      lab_requests_pending: 9,
-      lab_requests_overdue: 2,
-      deliveries_in_transit: 4,
-      deliveries_due_today: 6,
-    },
-    tasks: [
-      { id: "t1", kind: "lab_overdue", title: "2 lab results are past their expected time", detail: "Requested by Dr. Faith Kariuki", severity: "high", due_at: null, target: "laboratory" },
-      { id: "t2", kind: "rota_gap", title: "Night shift on Thursday has no nurse assigned", detail: "Bedside care · Westlands", severity: "high", due_at: hoursFromNow(52), target: "staff-scheduling" },
-      { id: "t3", kind: "visit_unassigned", title: "3 home visits tomorrow are unassigned", detail: "Westlands area", severity: "medium", due_at: hoursFromNow(18), target: "home-care" },
-      { id: "t4", kind: "delivery_failed", title: "1 medicine delivery could not be completed", detail: "Recipient unavailable · rescheduling needed", severity: "medium", due_at: null, target: "medicine-delivery" },
-    ],
-  };
-}
-
 // ─── Notifications ──────────────────────────────────────────────────────────
 
 export function notificationsFor(orgId: string): AppNotification[] {
   const ago = (m: number) => new Date(Date.now() - m * 6e4).toISOString();
+  if (orgId === kirabo.id) {
+    const rows: [string, string | null, AppNotification["category"], number, string][] = [
+      ["A lab sample was received", "Open Laboratory to view it.", "clinical", 18, "laboratory"],
+      ["A home visit is overdue", "The visit in Naguru has not been checked in.", "clinical", 46, "home-care"],
+      ["Medicine delivery failed", "The recipient was not at home. Rebook the delivery.", "operations", 74, "pharmacy"],
+      ["Two nurses asked to swap shifts", "Friday · Kololo", "operations", 110, "staff-rota"],
+      ["Three visits need a professional assigned", "Tomorrow morning", "operations", 160, "home-care"],
+      ["New patient registered at Kololo", null, "operations", 205, "patients"],
+      ["An invoice is now overdue", "Open Billing to follow it up.", "billing", 260, "healthcare-billing"],
+      ["Agnes Akol accepted your invitation", "Joined as Nurse", "people", 330, "people"],
+    ];
+    return [
+      ...rows.map(([title, body, category, minutes, target], i) => ({ id: `kn${i}`, title, body, category, created_at: ago(minutes), read_at: null, target })),
+      { id: "kn-old", title: "Rota published for next week", body: "Kololo and Naguru", category: "operations", created_at: ago(60 * 26), read_at: ago(60 * 20), target: "staff-rota" },
+    ];
+  }
   if (orgId === kijani.id) {
     return [
       { id: "n1", title: "A lab result is ready for one of your patients", body: "Open Laboratory to view it.", category: "clinical", created_at: ago(12), read_at: null, target: "laboratory" },
-      { id: "n2", title: "Rota published for next week", body: "Westlands · 13 shifts", category: "operations", created_at: ago(95), read_at: null, target: "staff-scheduling" },
-      { id: "n3", title: "Delivery run completed", body: "6 of 7 deliveries completed", category: "operations", created_at: ago(60 * 26), read_at: ago(60 * 20), target: "medicine-delivery" },
+      { id: "n2", title: "Maternity ward is nearly full", body: "11 of 12 beds occupied", category: "operations", created_at: ago(95), read_at: null, target: "inpatients" },
+      { id: "n3", title: "Rota published for next week", body: "Ntinda · 42 shifts", category: "operations", created_at: ago(60 * 26), read_at: ago(60 * 20), target: "staff-rota" },
     ];
   }
   return [

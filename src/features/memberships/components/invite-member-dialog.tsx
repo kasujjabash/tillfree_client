@@ -1,12 +1,13 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, ShieldAlert } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { Spinner } from "@/components/feedback/spinner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -52,8 +53,10 @@ function InviteForm({ onDone }: { onDone: () => void }) {
   const roles = useRoles();
   const invite = useInviteMember();
   const [formError, setFormError] = useState<string | null>(null);
-  // One key per dialog session: a double-click or network retry can't send two invitations.
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  // One key per attempt: a double-click or network retry can't send two invitations.
+  // A definitive 4xx rejection rotates it, so the corrected resubmission isn't
+  // answered with the server's stored replay of the failed one.
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -85,6 +88,7 @@ function InviteForm({ onDone }: { onDone: () => void }) {
       toast.success(`Invitation sent to ${values.email}`);
       onDone();
     } catch (error) {
+      if (isApiError(error) && error.status >= 400 && error.status < 500) setIdempotencyKey(crypto.randomUUID());
       if (isApiError(error) && error.fieldErrors.length) {
         const fieldMap: Record<string, keyof Values> = { branch_id: "branch" };
         for (const fe of error.fieldErrors) {
@@ -223,7 +227,7 @@ function InviteForm({ onDone }: { onDone: () => void }) {
           Cancel
         </Button>
         <Button type="submit" disabled={submitting}>
-          {submitting && <Loader2 className="animate-spin" aria-hidden />}
+          {submitting && <Spinner size={16} className="text-current" />}
           {submitting ? "Sending" : "Send invitation"}
         </Button>
       </DialogFooter>

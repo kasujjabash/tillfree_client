@@ -26,6 +26,24 @@ export interface BusinessOverview {
   receivables: { outstanding: Money; open_count: number; overdue: Money; overdue_count: number };
   stock: { low_stock_count: number; out_of_stock_count: number; expiring_30d_count: number };
   attention: AttentionItem[];
+  /**
+   * Monthly sales for the current year to date, with the same month a year
+   * earlier. Months not yet reached are omitted.
+   */
+  sales_by_month: { month: CalendarDate; current: Money; previous: Money | null }[];
+  /** Expenses this month by category, largest first; the tail is folded into key "other". */
+  expenses_this_month: { total: Money; categories: { key: string; label: string; amount: Money }[] };
+  /** Products at or below their reorder level, most urgent first (a preview; the full list is in Inventory). */
+  stock_alerts: {
+    id: UUID;
+    sku: string;
+    name: string;
+    on_hand: number;
+    reorder_level: number;
+    status: "low" | "out";
+  }[];
+  stock_alerts_total: number;
+  recent_sales_total_today: number;
   recent_sales: {
     id: UUID;
     reference: string;
@@ -38,37 +56,91 @@ export interface BusinessOverview {
   }[];
 }
 
-export type AppointmentStatus =
-  | "scheduled"
-  | "checked_in"
-  | "in_progress"
-  | "completed"
-  | "cancelled"
-  | "no_show";
+/** null when the viewer lacks healthcare.patient.read; the server omits the name. */
+export type PatientName = { display_name: string } | null;
 
-/** GET /api/v1/overview/healthcare/?branch= */
+/** Percentage change against the previous period; null when there is nothing to compare with. */
+type Change = number | null;
+
+export type DutyStatus = "available" | "assigned" | "on_leave";
+
+export type CareEventKind = "lab" | "alert" | "check_in" | "registration" | "delivery";
+
+/**
+ * GET /api/v1/overview/healthcare/?branch=
+ *
+ * The same for every kind of provider (home care, clinic, hospital). A block
+ * is null when the organisation lacks the module or the member lacks the
+ * permission. No clinical detail (diagnoses, notes, results) is ever part of it.
+ */
 export interface HealthcareOverview {
   as_of: Timestamp;
   business_date: CalendarDate;
-  appointments_today: {
+  patients: {
+    total: number;
+    change_percent: Change;
+    registered_this_month: number;
+    /** New registrations, last four months, oldest first. */
+    registered_by_month: { month: CalendarDate; count: number }[];
+  } | null;
+  appointments: { total: number; change_percent: Change; confirmed: number; scheduled: number; completed: number } | null;
+  home_care: { active: number; in_progress: number; en_route: number } | null;
+  professionals: {
+    total: number;
+    available: number;
+    assigned: number;
+    on_leave: number;
+    /** A preview; the full list is in Staff Scheduling. */
+    team: { id: UUID; full_name: string; role: string; status: DutyStatus }[];
+  } | null;
+  outpatients: { seen_today: number; waiting_now: number; average_wait_minutes: number | null } | null;
+  inpatients: {
+    admitted: number;
+    beds_total: number;
+    admissions_today: number;
+    discharges_today: number;
+    wards: { id: UUID; name: string; occupied: number; beds: number }[];
+  } | null;
+  /** The last twelve months, oldest first. */
+  visits_by_month: { month: CalendarDate; completed: number; capacity: number; average_per_day: number }[];
+  /** Visits this month by service, largest first, at most five; the tail is folded into key "other". */
+  services_this_month: { key: string; label: string; count: number }[];
+  /** The next five. */
+  upcoming_appointments: { id: UUID; starts_at: Timestamp; patient: PatientName; service: string; location: string }[];
+  /** Samples over the last seven days. */
+  laboratory: { completed: number; processing: number; awaiting_collection: number; cancelled: number } | null;
+  deliveries: { today: number; change_percent: Change; in_transit: number; completed: number; failed: number } | null;
+  billing: { collected_this_month: Money; change_percent: Change; pending: Money; overdue: Money } | null;
+  /** Newest first, at most five. */
+  recent_events: {
     id: UUID;
-    starts_at: Timestamp;
-    /** null when the viewer lacks healthcare.patient.read; the server omits the name. */
-    patient: { display_name: string } | null;
-    service: string;
-    setting: "home" | "facility" | "virtual";
-    professional_name: string;
-    status: AppointmentStatus;
+    occurred_at: Timestamp;
+    kind: CareEventKind;
+    title: string;
+    patient: PatientName;
+    detail: string;
+    needs_action: boolean;
   }[];
-  counts: {
-    home_visits_next_7d: number;
-    bedside_assignments_active: number;
-    professionals_on_duty: number;
-    professionals_rostered_today: number;
-    lab_requests_pending: number;
-    lab_requests_overdue: number;
-    deliveries_in_transit: number;
-    deliveries_due_today: number;
-  };
+  metrics: {
+    key: string;
+    label: string;
+    value: number;
+    unit: string;
+    /** Change against last week, in `change_unit`. `improved` decides the colour: a shorter wait is good. */
+    change: number;
+    change_unit: string;
+    improved: boolean;
+  }[];
   tasks: AttentionItem[];
+}
+
+export type CalendarItemKind = "appointment" | "lab_collection" | "home_visit";
+
+/** GET /api/v1/healthcare/calendar/?month=YYYY-MM&branch= — days without items are omitted. */
+export interface CareCalendar {
+  month: string;
+  days: {
+    date: CalendarDate;
+    items: { id: UUID; starts_at: Timestamp; kind: CalendarItemKind; label: string; patient: PatientName }[];
+  }[];
 }

@@ -16,5 +16,5 @@ export default function RootPage() {
     if (status === "unauthenticated") router.replace("/sign-in");
   }, [status, router]);
 
-  return <FullPageLoader label="Loading Unified OS" />;
+  return <FullPageLoader label="Loading Tillfree" />;
 }

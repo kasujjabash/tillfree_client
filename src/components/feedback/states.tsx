@@ -9,6 +9,14 @@ import { cn } from "@/lib/utils";
  * the next useful action. No illustrations: an icon, a sentence, a button.
  */
 
+/**
+ * The one button used in every empty, error and restricted state, so they are
+ * all the same size. Use `variant="cta"` when it creates something.
+ */
+export function StateAction({ variant = "outline", ...props }: Omit<React.ComponentProps<typeof Button>, "size">) {
+  return <Button {...props} variant={variant} size="action" />;
+}
+
 interface StateProps {
   icon?: LucideIcon;
   title: string;
@@ -29,13 +37,13 @@ export function EmptyState({ icon: Icon, title, description, action, className, 
       )}
     >
       {Icon && (
-        <div className="mb-3 flex size-9 items-center justify-center rounded-lg border bg-surface text-muted-foreground shadow-xs">
-          <Icon className="size-4" aria-hidden />
+        <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+          <Icon className="size-5" aria-hidden />
         </div>
       )}
-      <p className="text-label text-foreground">{title}</p>
+      <p className="text-[15px] leading-6 font-semibold text-foreground">{title}</p>
       {description && <p className="mt-1 max-w-sm text-body text-muted-foreground">{description}</p>}
-      {action && <div className="mt-4">{action}</div>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }
@@ -63,10 +71,10 @@ export function ErrorState({
         className,
       )}
     >
-      <div className="mb-3 flex size-9 items-center justify-center rounded-lg border border-destructive/20 bg-destructive-subtle text-destructive">
-        <AlertCircle className="size-4" aria-hidden />
+      <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-destructive-subtle text-destructive">
+        <AlertCircle className="size-5" aria-hidden />
       </div>
-      <p className="text-label">{title}</p>
+      <p className="text-[15px] leading-6 font-semibold">{title}</p>
       <p className="mt-1 max-w-sm text-body text-muted-foreground">{describeError(error)}</p>
       {requestId && (
         <p className="mt-2 text-meta text-muted-foreground">
@@ -74,9 +82,9 @@ export function ErrorState({
         </p>
       )}
       {onRetry && (
-        <Button variant="outline" size="sm" className="mt-4" onClick={onRetry}>
+        <StateAction className="mt-5" onClick={onRetry}>
           Try again
-        </Button>
+        </StateAction>
       )}
     </div>
   );

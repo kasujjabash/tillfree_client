@@ -1,26 +1,18 @@
+import Image from "next/image";
+
+import navyLogo from "@/assets/brand/tillfree-logo-navy.svg";
+import mark from "@/assets/brand/tillfree-mark.svg";
+import whiteLogo from "@/assets/brand/tillfree-logo-white.svg";
 import { cn } from "@/lib/utils";
 
-/**
- * Unified OS mark: four modules joined into one square — the platform as the
- * frame that holds an organisation's operations. Drawn, not an icon font.
- */
-export function LogoMark({ className }: { className?: string }) {
+/** The Tillfree logo. Use `white` on navy surfaces and `navy` on light ones; set the height with `className`. */
+export function Logo({ variant = "navy", className }: { variant?: "navy" | "white"; className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={cn("size-6", className)}>
-      <rect width="24" height="24" rx="6" className="fill-primary" />
-      <rect x="6" y="6" width="5" height="5" rx="1.25" fill="white" />
-      <rect x="13" y="6" width="5" height="5" rx="1.25" fill="white" fillOpacity="0.55" />
-      <rect x="6" y="13" width="5" height="5" rx="1.25" fill="white" fillOpacity="0.55" />
-      <rect x="13" y="13" width="5" height="5" rx="1.25" fill="white" />
-    </svg>
+    <Image src={variant === "white" ? whiteLogo : navyLogo} alt="Tillfree" loading="eager" className={cn("h-7 w-auto", className)} />
   );
 }
 
-export function Wordmark({ className }: { className?: string }) {
-  return (
-    <span className={cn("inline-flex items-center gap-2", className)}>
-      <LogoMark />
-      <span className="text-[15px] font-semibold tracking-[-0.01em]">Unified OS</span>
-    </span>
-  );
+/** The symbol on its own, for tight spaces. Decorative: the name is always nearby. */
+export function LogoMark({ className }: { className?: string }) {
+  return <Image src={mark} alt="" loading="eager" className={cn("h-5 w-auto", className)} />;
 }

@@ -21,10 +21,20 @@ export const queryKeys = {
       access: () => [...root, "access"] as const,
       overview: (industry: string, branchId: string | null) =>
         [...root, "overview", industry, branchId ?? "all"] as const,
+      finance: (period: string, branchId: string | null) => [...root, "finance", period, branchId ?? "all"] as const,
+      navigationCounts: () => [...root, "navigation-counts"] as const,
+      careCalendar: (month: string, branchId: string | null) => [...root, "care-calendar", month, branchId ?? "all"] as const,
       roles: () => [...root, "roles"] as const,
       members: {
         all: [...root, "members"] as const,
         list: (params: object) => [...root, "members", "list", params] as const,
+      },
+      /** Generic module records (lists, summaries) keyed by their endpoint. */
+      records: {
+        all: [...root, "records"] as const,
+        endpoint: (endpoint: string) => [...root, "records", endpoint] as const,
+        list: (endpoint: string, params: object) => [...root, "records", endpoint, "list", params] as const,
+        summary: (endpoint: string, branchId: string | null) => [...root, "records", endpoint, "summary", branchId ?? "all"] as const,
       },
       notifications: {
         all: [...root, "notifications"] as const,

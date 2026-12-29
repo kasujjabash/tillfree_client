@@ -6,8 +6,7 @@ import Link from "next/link";
 import { createContext, use, useCallback, useEffect, useMemo, useState } from "react";
 
 import { FullPageLoader } from "@/components/feedback/full-page-loader";
-import { EmptyState, ErrorState } from "@/components/feedback/states";
-import { Button } from "@/components/ui/button";
+import { EmptyState, ErrorState, StateAction } from "@/components/feedback/states";
 import { useCurrentUser } from "@/features/authentication/auth-provider";
 import { rememberOrganisation, useMyMemberships, useWorkspaceAccess } from "@/features/organisations/api";
 import { isOrgQueryKey } from "@/lib/api/query-keys";
@@ -42,7 +41,7 @@ interface WorkspaceContextValue {
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
-const branchStorageKey = (orgId: string) => `uos.branch.${orgId}`;
+const branchStorageKey = (orgId: string) => `tillfree.branch.${orgId}`;
 
 export function WorkspaceProvider({ slug, children }: { slug: string; children: React.ReactNode }) {
   const user = useCurrentUser();
@@ -128,9 +127,9 @@ export function WorkspaceProvider({ slug, children }: { slug: string; children: 
         title="Organisation not available"
         description="It doesn't exist, or you're not an active member of it. If you were recently removed or your invitation is still pending, ask an administrator."
         action={
-          <Button asChild variant="outline">
+          <StateAction asChild>
             <Link href="/select-organisation?switch=1">Choose an organisation</Link>
-          </Button>
+          </StateAction>
         }
       />
     );

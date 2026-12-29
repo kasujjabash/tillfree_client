@@ -5,7 +5,7 @@ import { useWorkspace } from "@/features/workspace/workspace-provider";
 import { apiRequest } from "@/lib/api/client";
 import { describeError } from "@/lib/api/errors";
 import { queryKeys } from "@/lib/api/query-keys";
-import type { CursorPage } from "@/types/api";
+import type { CursorPage, Paginated } from "@/types/api";
 import type { InviteMemberInput, Member, MemberListParams, OrganisationRole } from "./types";
 
 export function useMembers(params: MemberListParams) {
@@ -13,7 +13,7 @@ export function useMembers(params: MemberListParams) {
   return useQuery({
     queryKey: queryKeys.org(organisation.id).members.list(params),
     queryFn: ({ signal }) =>
-      apiRequest<CursorPage<Member>>("/memberships/", {
+      apiRequest<Paginated<Member>>("/memberships/", {
         organisationId: organisation.id,
         query: { ...params },
         signal,

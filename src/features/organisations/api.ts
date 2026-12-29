@@ -31,7 +31,7 @@ export function useWorkspaceAccess(organisationId: string | undefined) {
 }
 
 /** Remembered only to skip the picker next time. Holds a slug, never tenant data. */
-const LAST_ORG_KEY = "uos.lastOrganisation";
+const LAST_ORG_KEY = "tillfree.lastOrganisation";
 
 export function rememberOrganisation(slug: string) {
   try {

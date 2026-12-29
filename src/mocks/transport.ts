@@ -2,26 +2,30 @@
  * In-browser stand-in for the Django API, used only in mock mode.
  *
  * It implements the same contract the real backend documents: bearer auth,
- * X-Organisation-ID tenant resolution (404 for non-members), cursor pagination
+ * X-Organisation-ID tenant resolution (404 for non-members), page-number pagination
  * and RFC 9457 problem+json errors. That way the client's real error, refresh
  * and tenancy code paths are exercised during design review.
  */
 import type { InviteMemberInput, Member, MemberStatus } from "@/features/memberships/types";
-import type { CursorPage } from "@/types/api";
+import type { FinancePeriod } from "@/features/finance/types";
+import type { Paginated } from "@/types/api";
+import { careCalendar, healthcareOverview } from "./healthcare-overview";
+import { financeSummary } from "./finance";
+import { handlePlatform } from "./platform-endpoints";
+import { handleRecords } from "./records";
+import { createdOrganisation, createOrganisationMock, emptied, membershipsForCurrentUser, registerMock, signInMock } from "./onboarding";
 import {
   accessByOrganisation,
   businessOverview,
   DEMO_CREDENTIALS,
   demoUser,
-  healthcareOverview,
   membersByOrganisation,
-  myMemberships,
   notificationsFor,
   rolesByOrganisation,
 } from "./data";
 
 // Simulates the HttpOnly refresh cookie surviving a reload. Holds only a flag, never data.
-const SESSION_FLAG = "uos.mock.refresh";
+const SESSION_FLAG = "tillfree.mock.refresh";
 
 function hasSession() {
   try {
@@ -65,12 +69,17 @@ function delay(signal?: AbortSignal | null) {
   });
 }
 
-function paginate<T>(items: T[], cursor: string | null, pageSize: number): CursorPage<T> {
-  const offset = cursor ? Number(atob(cursor)) || 0 : 0;
-  const results = items.slice(offset, offset + pageSize);
-  const next = offset + pageSize < items.length ? btoa(String(offset + pageSize)) : null;
-  const previous = offset > 0 ? btoa(String(Math.max(0, offset - pageSize))) : null;
-  return { results, next, previous };
+/** Mirrors DRF PageNumberPagination, including 404 "invalid_page" past the last page. */
+function paginate<T>(items: T[], page: number, pageSize: number): Paginated<T> | null {
+  const pages = Math.max(1, Math.ceil(items.length / pageSize));
+  if (!Number.isInteger(page) || page < 1 || page > pages) return null;
+  const offset = (page - 1) * pageSize;
+  return {
+    count: items.length,
+    results: items.slice(offset, offset + pageSize),
+    next: page < pages ? `?page=${page + 1}` : null,
+    previous: page > 1 ? `?page=${page - 1}` : null,
+  };
 }
 
 function memberMatches(m: Member, search: string, statuses: string[], roles: string[]) {
@@ -116,13 +125,18 @@ export async function mockFetch(input: string, init: RequestInit): Promise<Respo
 
   // ── Authentication (public) ──
   if (path === "/auth/login/" && method === "POST") {
-    if (body?.email?.toLowerCase() === DEMO_CREDENTIALS.email && body?.password === DEMO_CREDENTIALS.password) {
+    if (signInMock(String(body?.email ?? ""), String(body?.password ?? ""))) {
       setSession(true);
       return json({ access: `mock.${crypto.randomUUID()}` });
     }
     return problem(400, "invalid_credentials", "Invalid email or password.", {
       detail: "Invalid email or password.",
     });
+  }
+  if (path === "/auth/register/" && method === "POST") {
+    const taken = registerMock(body);
+    if (!taken) return json({}, 202);
+    return problem(400, "validation_error", "Invalid input.", { errors: [{ field: "email", code: "email_taken", message: taken }] });
   }
   if (path === "/auth/refresh/" && method === "POST") {
     return hasSession() ? json({ access: `mock.${crypto.randomUUID()}` }) : problem(401, "not_authenticated", "Not signed in.");
@@ -135,6 +149,32 @@ export async function mockFetch(input: string, init: RequestInit): Promise<Respo
     // Identical response whether or not the account exists.
     return json({}, 202);
   }
+  // Sample links: /reset-password?token=demo works; token=expired shows the expired state.
+  if (path === "/auth/password/reset/confirm/" && method === "POST") {
+    if (!body?.token || body.token === "expired") return problem(400, "token_invalid", "This link has expired.");
+    if (String(body.new_password ?? "").length < 10) {
+      return problem(400, "validation_error", "Invalid input.", {
+        errors: [{ field: "new_password", code: "password_too_short", message: "Use at least 10 characters." }],
+      });
+    }
+    return json(null, 204);
+  }
+  // Sample links: /accept-invitation?token=demo (new account) and token=existing (already has an account).
+  if (path === "/invitations/preview/" && method === "GET") {
+    const token = q.get("token");
+    if (token !== "demo" && token !== "existing") return problem(404, "not_found", "Not found.");
+    return json({
+      email: token === "existing" ? DEMO_CREDENTIALS.email : "new.colleague@example.com",
+      organisation_name: "Lakeview Pharmacy",
+      role_name: "Manager",
+      invited_by: "Joseph Okello",
+      account_exists: token === "existing",
+    });
+  }
+  if (path === "/invitations/accept/" && method === "POST") {
+    if (body?.token !== "demo") return problem(404, "not_found", "Not found.");
+    return json(null, 204);
+  }
 
   // ── Everything else requires a bearer token ──
   const auth = headers.get("Authorization");
@@ -144,12 +184,26 @@ export async function mockFetch(input: string, init: RequestInit): Promise<Respo
 
   if (path === "/me/" && method === "GET") return json(demoUser);
   if (path === "/me/memberships/" && method === "GET") {
-    return json({ results: myMemberships, next: null, previous: null });
+    return json({ results: membershipsForCurrentUser(), next: null, previous: null });
+  }
+
+  if (path === "/organisations/" && method === "POST") {
+    if (!String(body?.name ?? "").trim() || !body?.branches?.length) {
+      return problem(400, "validation_error", "Invalid input.", { errors: [{ field: "name", code: "required", message: "Enter your organisation's name." }] });
+    }
+    return json(createOrganisationMock(body), 201);
+  }
+
+  // User-scoped platform endpoints (e.g. /me/profile/, /me/sessions/).
+  if (path.startsWith("/me/")) {
+    const mine = handlePlatform(path, method, q, body, null, null);
+    if (mine) return mine;
   }
 
   // ── Tenant endpoints: resolve the organisation, 404 if not an active member ──
   const orgId = headers.get("X-Organisation-ID");
   const access = orgId ? accessByOrganisation[orgId] : undefined;
+  const isNew = Boolean(orgId && createdOrganisation(orgId));
   if (!orgId || !access) return problem(404, "not_found", "Not found.");
   const can = (permission: string) => access.permissions.includes(permission);
   const forbidden = () => problem(403, "permission_denied", "You do not have permission to perform this action.");
@@ -169,7 +223,8 @@ export async function mockFetch(input: string, init: RequestInit): Promise<Respo
       q.get("ordering"),
     );
     const pageSize = Math.min(Number(q.get("page_size")) || 25, 100);
-    return json(paginate(filtered, q.get("cursor"), pageSize));
+    const result = paginate(filtered, Number(q.get("page") ?? 1), pageSize);
+    return result ? json(result) : problem(404, "invalid_page", "Invalid page.");
   }
 
   const statusChange = path.match(/^\/memberships\/([^/]+)\/(suspend|reactivate)\/$/);
@@ -218,15 +273,47 @@ export async function mockFetch(input: string, init: RequestInit): Promise<Respo
 
   if (path === "/overview/business/" && method === "GET") {
     if (!access.organisation.industries.includes("business")) return problem(403, "module_not_enabled", "Module not enabled.");
-    return json(businessOverview(q.get("branch")));
+    return json(isNew ? emptied(businessOverview(null), ["sales_by_month"]) : businessOverview(q.get("branch")));
   }
   if (path === "/overview/healthcare/" && method === "GET") {
     if (!access.organisation.industries.includes("healthcare")) return problem(403, "module_not_enabled", "Module not enabled.");
-    return json(healthcareOverview(can("healthcare.patient.read")));
+    const overview = healthcareOverview(access);
+    return json(isNew ? emptied(overview, ["visits_by_month", "registered_by_month"]) : overview);
   }
 
+  if (path === "/healthcare/calendar/" && method === "GET") {
+    if (!access.modules.includes("healthcare.scheduling")) return problem(403, "module_not_enabled", "Module not enabled.");
+    if (!can("healthcare.appointment.view")) return forbidden();
+    const month = q.get("month") ?? "";
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      return problem(400, "validation_error", "Invalid input.", { errors: [{ field: "month", code: "invalid", message: "Use YYYY-MM." }] });
+    }
+    return json(isNew ? { month, days: [] } : careCalendar(month, access));
+  }
+  if (path === "/navigation/counts/" && method === "GET") {
+    if (isNew) return json({});
+    const homeCare = access.modules.includes("healthcare.home_care") ? { "home-care": 3 } : {};
+    return json({ notifications: notificationsFor(orgId).filter((n) => !n.read_at).length, ...homeCare });
+  }
+
+  if (path === "/finance/summary/" && method === "GET") {
+    if (!access.modules.includes("platform.finance")) return problem(403, "module_not_enabled", "Module not enabled.");
+    if (!can("finance.report.view")) return forbidden();
+    const period = (q.get("period") ?? "this_month") as FinancePeriod;
+    if (!["this_month", "last_month", "this_quarter", "this_year"].includes(period)) {
+      return problem(400, "validation_error", "Invalid input.", { errors: [{ field: "period", code: "invalid_choice", message: "Unknown period." }] });
+    }
+    const industry = access.organisation.industries[0];
+    return json(financeSummary(industry, access.organisation.base_currency, period, isNew ? 0 : q.get("branch") ? 0.38 : 1));
+  }
+
+  const records = handleRecords(path, method, q, body, orgId, access);
+  if (records) return records;
+  const platform = handlePlatform(path, method, q, body, orgId, access);
+  if (platform) return platform;
+
   if (path === "/notifications/" && method === "GET") {
-    return json({ results: notificationsFor(orgId), next: null, previous: null });
+    return json({ results: isNew ? [] : notificationsFor(orgId), next: null, previous: null });
   }
 
   return problem(404, "not_found", "Not found.");

@@ -36,7 +36,7 @@ export function formatMoney(money: Money, ctx: Pick<FormatContext, "locale">, op
       style: "currency",
       currency: money.currency,
       currencyDisplay: "code",
-      notation: opts?.compact ? "compact" : "standard",
+      ...(opts?.compact && { notation: "compact", maximumFractionDigits: 1 }),
     }),
   );
   return f.format(money.amount as Intl.StringNumericLiteral);

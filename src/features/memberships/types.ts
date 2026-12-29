@@ -24,7 +24,7 @@ export interface MemberListParams {
   status?: MemberStatus[];
   role?: string[];
   ordering?: string;
-  cursor?: string | null;
+  page?: number;
   page_size?: number;
 }
 

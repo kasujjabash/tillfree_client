@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useWorkspace } from "@/features/workspace/workspace-provider";
 import { apiRequest } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/query-keys";
-import type { BusinessOverview, HealthcareOverview } from "./types";
+import type { BusinessOverview, CareCalendar, HealthcareOverview } from "./types";
 
 export function useBusinessOverview() {
   const { organisation, activeBranch } = useWorkspace();
@@ -32,5 +32,20 @@ export function useHealthcareOverview() {
         signal,
       }),
     refetchInterval: 60_000,
+  });
+}
+
+/** `month` is YYYY-MM. */
+export function useCareCalendar(month: string) {
+  const { organisation, activeBranch } = useWorkspace();
+  const branchId = activeBranch?.id ?? null;
+  return useQuery({
+    queryKey: queryKeys.org(organisation.id).careCalendar(month, branchId),
+    queryFn: ({ signal }) =>
+      apiRequest<CareCalendar>("/healthcare/calendar/", {
+        organisationId: organisation.id,
+        query: { month, branch: branchId },
+        signal,
+      }),
   });
 }

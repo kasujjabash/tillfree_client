@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 /**
- * Unified OS web client.
+ * Tillfree web client.
  *
  * `cacheComponents` is intentionally off: every workspace screen is rendered
  * in the browser with an in-memory access token, and tenant (including

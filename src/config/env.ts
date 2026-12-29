@@ -23,4 +23,6 @@ if (
 export const apiBasePath = "/api/v1";
 
 export const docsUrl = process.env.NEXT_PUBLIC_DOCS_URL || null;
+/** Privacy Policy and Terms of Service. Sign-up shows plain text until this is set. */
+export const legalUrl = process.env.NEXT_PUBLIC_LEGAL_URL || null;
 export const supportUrl = process.env.NEXT_PUBLIC_SUPPORT_URL || null;

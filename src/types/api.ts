@@ -16,7 +16,19 @@ export interface Money {
   currency: string; // ISO 4217
 }
 
-/** Cursor-paginated collection (default page size 25, max 100). */
+/**
+ * Page-numbered collection, the shape DRF's PageNumberPagination returns:
+ * `?page=N&page_size=M`. Used for lists people browse page by page, where a
+ * total and numbered pages matter ("Showing 26 to 50 of 46").
+ */
+export interface Paginated<T> {
+  count: number;
+  results: T[];
+  next: string | null;
+  previous: string | null;
+}
+
+/** Cursor-paginated collection (default page size 25, max 100). Used for feeds and small lookups. */
 export interface CursorPage<T> {
   results: T[];
   next: string | null;

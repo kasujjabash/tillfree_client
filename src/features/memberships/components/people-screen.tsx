@@ -5,7 +5,7 @@ import { Copy, MoreHorizontal, UserMinus, UserPlus, UserRoundCheck, Users } from
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { EmptyState } from "@/components/feedback/states";
+import { EmptyState, StateAction } from "@/components/feedback/states";
 import { StatusBadge, type StatusTone } from "@/components/feedback/status-badge";
 import { Page, PageHeader } from "@/components/layout/page";
 import { DataTable } from "@/components/tables/data-table";
@@ -30,14 +30,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useWorkspace } from "@/features/workspace/workspace-provider";
-import { useCursorPagination } from "@/hooks/use-cursor-pagination";
+import { usePagination } from "@/hooks/use-pagination";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { isApiError } from "@/lib/api/errors";
 import { formatDate, formatRelative, initials } from "@/lib/formatting";
 import { useMembers, useRoles, useSetMemberStatus } from "../api";
 import type { Member, MemberStatus } from "../types";
 import { InviteMemberDialog } from "./invite-member-dialog";
 
-const PAGE_SIZE = 25;
 
 const STATUS: Record<MemberStatus, { label: string; tone: StatusTone }> = {
   active: { label: "Active", tone: "success" },
@@ -71,16 +71,19 @@ export function PeopleScreen() {
   const debouncedSearch = useDebouncedValue(search.trim(), 300);
   const ordering = sorting[0] ? `${sorting[0].desc ? "-" : ""}${SORT_FIELD[sorting[0].id]}` : undefined;
   const filterKey = JSON.stringify([debouncedSearch, status, role, ordering]);
-  const page = useCursorPagination(filterKey);
+  const page = usePagination(filterKey);
 
   const members = useMembers({
     search: debouncedSearch || undefined,
     status: status as MemberStatus[],
     role,
     ordering,
-    cursor: page.cursor,
-    page_size: PAGE_SIZE,
+    page: page.page,
+    page_size: page.pageSize,
   });
+  // The list shrank under us (e.g. people removed elsewhere): go back to the first page.
+  if (isApiError(members.error) && members.error.code === "invalid_page" && page.page !== 1) page.setPage(1);
+
   const roles = useRoles();
   const setMemberStatus = useSetMemberStatus();
 
@@ -158,11 +161,11 @@ export function PeopleScreen() {
   return (
     <Page>
       <PageHeader
-        title="People"
+        title="Staff & Teams"
         description={`Everyone with access to ${organisation.name}. Their roles decide what they can see and do, and at which branches.`}
         actions={
           canInvite && (
-            <Button onClick={() => setInviteOpen(true)}>
+            <Button variant="cta" size="action" onClick={() => setInviteOpen(true)}>
               <UserPlus aria-hidden />
               Invite people
             </Button>
@@ -251,13 +254,12 @@ export function PeopleScreen() {
           </>
         )}
         pagination={{
-          pageIndex: page.pageIndex,
-          pageSize: PAGE_SIZE,
-          rowCount: data?.length ?? 0,
-          hasNext: Boolean(members.data?.next),
-          hasPrevious: page.pageIndex > 0,
-          onNext: () => page.next(members.data?.next ?? null),
-          onPrevious: page.previous,
+          page: page.page,
+          pageSize: page.pageSize,
+          count: members.data?.count ?? 0,
+          onPageChange: page.setPage,
+          onPageSizeChange: page.setPageSize,
+          noun: "people",
         }}
         emptyState={
           filtered ? (
@@ -269,9 +271,9 @@ export function PeopleScreen() {
               description="Invite the people who work with you. You choose their role and which branches they can access."
               action={
                 canInvite && (
-                  <Button size="sm" onClick={() => setInviteOpen(true)}>
+                  <StateAction variant="cta" onClick={() => setInviteOpen(true)}>
                     Invite people
-                  </Button>
+                  </StateAction>
                 )
               }
             />

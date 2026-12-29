@@ -5,18 +5,19 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Unified OS design tokens.
+ * Tillfree design tokens, from the Figma file and docs/design/foundations.pdf.
  *
- * Colour communicates meaning, not decoration. Neutrals carry a faint cool
- * (slate) tint so white surfaces sit cleanly on the off-white canvas. The
- * primary blue is reserved for primary actions, focus and the current
- * selection. Status colours appear as text + subtle tint, never as large fills.
+ * Navy rail, light blue canvas, borderless white cards with a soft shadow.
+ * Action blue is the one working colour. Yellow is for counts and the logo
+ * mark only. Status colours always come with a text label.
  */
 :root {
   /* Canvas and surfaces */
-  --background: oklch(0.984 0.002 247);       /* app canvas  ~#F8F9FA */
-  --surface: oklch(1 0 0);                    /* panels, tables, dialogs */
-  --foreground: oklch(0.225 0.012 260);       /* charcoal    ~#1C1F26 */
+  --background: #f1f5fb;                      /* app canvas */
+  --surface: #ffffff;                         /* cards, tables, dialogs */
+  --subtle: #f6f9fe;                          /* tiles inside a card */
+  --inverse: #14213d;                         /* dark popovers */
+  --foreground: #14213d;
 
   --card: var(--surface);
   --card-foreground: var(--foreground);
@@ -24,53 +25,73 @@
   --popover-foreground: var(--foreground);
 
   /* Brand */
-  --primary: oklch(0.455 0.165 262);          /* deep blue   ~#2A4DB8 */
-  --primary-foreground: oklch(0.99 0 0);
-  --primary-subtle: oklch(0.955 0.022 262);   /* selected rows, info tint */
+  --primary: #2667dc;                         /* action blue, 5.2:1 with white */
+  --primary-bright: #3880f7;                  /* chart fills and gradients, not text */
+  --primary-foreground: #ffffff;
+  --primary-subtle: #eef4ff;
+  --cta: var(--primary);
+  --cta-hover: #1f57c2;
+  --cta-foreground: #ffffff;
+  --brand-yellow: #f7cb2e;
+  --brand-yellow-subtle: #fef8e1;
+  --medical: #0ea5e9;
+  --medical-subtle: #f0f9ff;
+  --violet: #6d28d9;
+  --violet-subtle: #f3f0fe;
 
-  /* Neutral (slate) */
-  --secondary: oklch(0.962 0.004 255);
-  --secondary-foreground: oklch(0.29 0.014 260);
-  --muted: oklch(0.966 0.003 255);
-  --muted-foreground: oklch(0.515 0.014 258); /* 4.9:1 on white */
-  --subtle-foreground: oklch(0.62 0.012 258); /* metadata on hover-only surfaces; not for body copy */
-  --accent: oklch(0.958 0.004 255);           /* hover background */
+  /* Neutral */
+  --secondary: #f1f5fb;
+  --secondary-foreground: #475569;
+  --muted: #edf2f9;
+  --muted-foreground: #64748b;                /* 4.8:1 on white; use secondary-foreground for text on the canvas */
+  --subtle-foreground: #94a3b8;               /* disabled dates and hints; not for body copy */
+  --accent: #f1f5fb;                          /* hover background */
   --accent-foreground: var(--foreground);
 
   /* Lines */
-  --border: oklch(0.916 0.005 255);
-  --border-strong: oklch(0.86 0.007 255);
-  --input: oklch(0.875 0.007 255);
-  --ring: oklch(0.455 0.165 262);
+  --border: #e3e9f2;
+  --border-strong: #cdd6e3;
+  --input: #cdd6e3;
+  --ring: #2667dc;
 
   /* Status */
-  --success: oklch(0.505 0.115 155);
-  --success-subtle: oklch(0.962 0.03 158);
-  --warning: oklch(0.555 0.125 62);
-  --warning-subtle: oklch(0.966 0.04 85);
-  --destructive: oklch(0.525 0.175 25);
-  --destructive-subtle: oklch(0.962 0.02 20);
-  --info: var(--primary);
-  --info-subtle: var(--primary-subtle);
+  --success: #15803d;
+  --success-subtle: #edf8f0;
+  --warning: #b45309;
+  --warning-subtle: #fef6e7;
+  --destructive: #b91c1c;
+  --destructive-subtle: #fdeeee;
+  --info: #0369a1;
+  --info-subtle: #f0f9ff;
 
-  /* Data visualisation: one hue family + neutral, so charts stay quiet */
-  --chart-1: oklch(0.455 0.165 262);
-  --chart-2: oklch(0.66 0.11 250);
-  --chart-3: oklch(0.8 0.06 245);
-  --chart-4: oklch(0.6 0.01 258);
-  --chart-5: oklch(0.82 0.006 258);
+  /*
+   * Data visualisation: categorical slots in fixed order. Slots 2 and 3 are
+   * under 3:1 on white, so every chart carries a legend with values and a
+   * screen-reader table.
+   */
+  --chart-1: #3880f7;   /* blue */
+  --chart-2: #bcd4fd;   /* pale blue */
+  --chart-3: #f7cb2e;   /* yellow */
+  --chart-4: #0ea5e9;   /* sky */
+  --chart-5: #6d28d9;   /* violet */
+  --chart-other: #94a3b8;
+  --chart-grid: #edf2f9;
+  --chart-axis: #64748b;
 
-  --radius: 0.5rem;
+  --radius: 0.75rem;
+  --radius-card: 1.25rem;
 
   /* Sidebar */
-  --sidebar: oklch(0.972 0.003 255);
-  --sidebar-foreground: oklch(0.33 0.014 260);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: oklch(0.928 0.006 255);
-  --sidebar-accent-foreground: var(--foreground);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
+  --sidebar: #1b3b78;
+  --sidebar-foreground: #bcd4fd;
+  --sidebar-muted: #8fb7fb;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #1b3b78;
+  --sidebar-accent: #2551a3;                  /* hover, organisation selector */
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-active: #ffffff;                  /* current page */
+  --sidebar-border: #2551a3;
+  --sidebar-ring: #8fb7fb;
 }
 
 /* Dark tokens exist so the system can support a dark theme later; no toggle ships yet. */
@@ -85,6 +106,9 @@
   --primary: oklch(0.68 0.14 262);
   --primary-foreground: oklch(0.17 0.006 260);
   --primary-subtle: oklch(0.28 0.05 262);
+  --cta: #2667dc;
+  --cta-hover: #3880f7;
+  --cta-foreground: #ffffff;
   --secondary: oklch(0.26 0.008 260);
   --secondary-foreground: var(--foreground);
   --muted: oklch(0.25 0.008 260);
@@ -104,18 +128,77 @@
   --destructive-subtle: oklch(0.3 0.06 25);
   --sidebar: oklch(0.185 0.006 260);
   --sidebar-foreground: oklch(0.85 0.006 255);
+  --sidebar-muted: oklch(0.7 0.01 258);
+  --sidebar-active: oklch(0.28 0.05 262);
   --sidebar-accent: oklch(0.26 0.008 260);
   --sidebar-accent-foreground: var(--foreground);
   --sidebar-border: var(--border);
 }
 
+/*
+ * Brand theme for sign-in, sign-up and onboarding, from docs/design/foundations.pdf.
+ * Applied with the `brandTheme` class (components/layout/brand-theme.ts), which
+ * also has to go on anything portalled out of these screens (menus, dialogs).
+ */
+.brand-theme {
+  --background: #ffffff;
+  --surface: #ffffff;
+  --foreground: #172b4d;
+  --primary: #2667dc;                         /* Action Blue */
+  --primary-foreground: #ffffff;
+  --primary-subtle: #eef4ff;
+  --muted: #f1f5fb;
+  --muted-foreground: #64748b;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #475569;
+  --accent: #f1f5fb;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --input: #cbd5e1;
+  --ring: #2667dc;
+  --success: #15803d;
+  --success-subtle: #edf8f0;
+  --warning: #b45309;
+  --warning-subtle: #fef6e7;
+  --destructive: #b91c1c;
+  --destructive-subtle: #fdeeee;
+  --info: #1d4ed8;
+  --info-subtle: #eff6ff;
+  --radius-card: 1.05rem;
+  color: var(--foreground);
+}
+
+/* The blue gradient behind the brand panel. */
+.brand-panel {
+  background:
+    radial-gradient(56% 40% at 26% 22%, #6596dc 0%, rgb(99 147 217 / 0.9) 40%, rgb(99 147 217 / 0.35) 75%, rgb(99 147 217 / 0) 100%),
+    radial-gradient(42% 24% at 0% 0%, #44689f 0%, rgb(68 104 159 / 0) 100%),
+    radial-gradient(40% 20% at 72% 2%, #265bb8 0%, rgb(38 91 184 / 0) 100%),
+    radial-gradient(46% 20% at 0% 48%, #2456b2 0%, rgb(36 86 178 / 0) 100%),
+    radial-gradient(62% 24% at 104% 101%, #1d50b0 0%, rgb(29 80 176 / 0.85) 40%, rgb(29 80 176 / 0) 100%),
+    radial-gradient(72% 36% at 100% 65%, #4abdfb 0%, #48b5f7 45%, rgb(72 181 247 / 0) 100%),
+    radial-gradient(60% 20% at 42% 102%, #368ef4 0%, rgb(54 142 244 / 0) 100%),
+    #2667dc;
+}
+
 @theme inline {
+  --font-display: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --shadow-soft: 0 1px 2px 0 rgb(23 43 77 / 0.03), 0 8px 24px -4px rgb(23 43 77 / 0.07);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --color-subtle: var(--subtle);
+  --color-inverse: var(--inverse);
+  --color-primary-bright: var(--primary-bright);
+  --color-brand-yellow: var(--brand-yellow);
+  --color-brand-yellow-subtle: var(--brand-yellow-subtle);
+  --color-medical: var(--medical);
+  --color-medical-subtle: var(--medical-subtle);
+  --color-violet: var(--violet);
+  --color-violet-subtle: var(--violet-subtle);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono-stack), ui-monospace, "SFMono-Regular", monospace;
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-display);
 
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -124,6 +207,9 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-subtle: var(--primary-subtle);
+  --color-cta: var(--cta);
+  --color-cta-hover: var(--cta-hover);
+  --color-cta-foreground: var(--cta-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -148,6 +234,9 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-chart-other: var(--chart-other);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-active: var(--sidebar-active);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -160,18 +249,20 @@
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-xl: var(--radius-card);
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 
-  /* Elevation: borders do most of the work; shadows only for floating layers */
+  /* Elevation */
   --shadow-xs: 0 1px 2px 0 oklch(0.2 0.01 260 / 0.05);
+  --shadow-card: 0 4px 24px 0 rgb(20 33 61 / 0.06);
+  --shadow-popover: 0 16px 48px -8px rgb(20 33 61 / 0.14);
   --shadow-overlay: 0 0 0 1px oklch(0.2 0.01 260 / 0.06), 0 8px 24px -6px oklch(0.2 0.01 260 / 0.16);
 }
 
 /*
- * Type scale. Product UI, not marketing: the page title is 20px.
+ * Type scale. Page and card titles and key figures use Poppins (font-display).
  * Use these utilities instead of ad-hoc text sizes so screens stay consistent.
  */
 @utility text-page-title {
@@ -207,6 +298,38 @@
   text-transform: uppercase;
 }
 
+@utility text-card-title {
+  font-family: var(--font-display);
+  font-size: 0.9375rem;    /* 15px */
+  line-height: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+@utility text-figure {
+  font-family: var(--font-display);
+  font-size: 1.75rem;      /* 28px */
+  line-height: 2.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+@utility text-figure-sm {
+  font-family: var(--font-display);
+  font-size: 1.25rem;      /* 20px */
+  line-height: 1.625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Circular loader: a rotating ring whose arc grows and shrinks. */
+@keyframes spinner-rotate {
+  to { transform: rotate(360deg); }
+}
+@keyframes spinner-dash {
+  0% { stroke-dasharray: 1 150; stroke-dashoffset: 0; }
+  50% { stroke-dasharray: 90 150; stroke-dashoffset: -35; }
+  100% { stroke-dasharray: 90 150; stroke-dashoffset: -124; }
+}
+
 @keyframes progress {
   from { transform: translateX(-100%); }
   to { transform: translateX(300%); }
@@ -218,7 +341,6 @@
   }
   html {
     @apply font-sans;
-    font-feature-settings: "cv11", "ss01";
     -webkit-text-size-adjust: 100%;
   }
   body {

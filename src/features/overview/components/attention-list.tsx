@@ -13,14 +13,16 @@ import type { AttentionItem, Severity } from "../types";
 
 const severityLabel: Record<Severity, string> = { high: "Urgent", medium: "Soon", low: "When you can" };
 
-export function AttentionList({ items, loading }: { items: AttentionItem[] | undefined; loading: boolean }) {
+/** `bare` drops the outer border, for use inside a Panel. */
+export function AttentionList({ items, loading, bare }: { items: AttentionItem[] | undefined; loading: boolean; bare?: boolean }) {
+  const frame = bare ? "border-t" : "rounded-xl border";
   const { href, format, permissions, modules } = useWorkspace();
 
   if (loading) {
     return (
-      <div className="divide-y rounded-xl border">
+      <div className={cn("divide-y", frame)}>
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="space-y-2 px-4 py-3">
+          <div key={i} className="space-y-2 px-5 py-3">
             <Skeleton className="h-4 w-3/4" />
             <Skeleton className="h-3 w-1/2" />
           </div>
@@ -31,19 +33,19 @@ export function AttentionList({ items, loading }: { items: AttentionItem[] | und
 
   if (!items?.length) {
     return (
-      <div className="rounded-xl border">
+      <div className={frame}>
         <EmptyState icon={CircleCheck} title="Nothing needs attention" description="Overdue, low-stock and approval items appear here." />
       </div>
     );
   }
 
   return (
-    <ul className="divide-y overflow-hidden rounded-xl border">
+    <ul className={cn("divide-y overflow-hidden", frame, bare && "rounded-b-xl")}>
       {items.map((item) => {
         const target = item.target ? ALL_NAV_ITEMS.find((n) => n.id === item.target) : undefined;
         const reachable = target && canSee(target, { permissions, modules });
         const inner = (
-          <div className="flex items-start gap-3 px-4 py-3">
+          <div className="flex items-start gap-3 px-5 py-3">
             <span
               className={cn(
                 "mt-[7px] size-1.5 shrink-0 rounded-full",

@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronRight, LogOut } from "lucide-react";
+import { ChevronRight, LogOut, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 
+import { FullPageLoader } from "@/components/feedback/full-page-loader";
 import { ErrorState } from "@/components/feedback/states";
 import { StatusBadge } from "@/components/feedback/status-badge";
 import { Button } from "@/components/ui/button";
@@ -29,12 +30,22 @@ export function OrganisationPicker() {
   const pending = memberships.data?.filter((m) => m.status === "invited") ?? [];
   const last = typeof window !== "undefined" ? lastOrganisation() : null;
 
-  // Return to the last organisation used, unless the user explicitly came here to switch.
+  // Nothing to choose from: a new user sets up their organisation first.
+  const needsSetup = !switching && memberships.data !== undefined && active.length === 0 && pending.length === 0;
+  useEffect(() => {
+    if (needsSetup) router.replace("/onboarding/organisation");
+  }, [needsSetup, router]);
+
+  // Return to the last organisation used, or open the only one, unless the user explicitly came here to switch.
   useEffect(() => {
     if (switching || !memberships.data) return;
-    const remembered = memberships.data.find((m) => m.status === "active" && m.organisation.slug === lastOrganisation());
-    if (remembered) router.replace(`/${remembered.organisation.slug}/overview`);
+    const usable = memberships.data.filter((m) => m.status === "active");
+    const only = memberships.data.length === 1 ? usable[0] : undefined;
+    const target = usable.find((m) => m.organisation.slug === lastOrganisation()) ?? only;
+    if (target) router.replace(`/${target.organisation.slug}/overview`);
   }, [memberships.data, switching, router]);
+
+  if (needsSetup) return <FullPageLoader label="Opening setup" />;
 
   return (
     <AuthPanel
@@ -45,10 +56,18 @@ export function OrganisationPicker() {
         </>
       }
       footer={
-        <Button variant="ghost" size="sm" onClick={() => signOut()} className="text-muted-foreground">
-          <LogOut aria-hidden />
-          Sign out
-        </Button>
+        <span className="inline-flex flex-wrap items-center justify-center gap-2">
+          <Button variant="ghost" size="sm" asChild>
+            <Link href="/onboarding/organisation">
+              <Plus aria-hidden />
+              Create an organisation
+            </Link>
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => signOut()} className="text-muted-foreground">
+            <LogOut aria-hidden />
+            Sign out
+          </Button>
+        </span>
       }
     >
       {memberships.isPending && (
@@ -66,7 +85,7 @@ export function OrganisationPicker() {
           {active.length === 0 && pending.length === 0 && (
             <p className="text-body text-muted-foreground">
               You&apos;re not a member of any organisation yet. Ask an administrator to invite{" "}
-              <span className="text-foreground">{user.email}</span>.
+              <span className="text-foreground">{user.email}</span>, or set up your own.
             </p>
           )}
 
