@@ -18,21 +18,25 @@ export interface AttentionItem {
   target: string | null;
 }
 
-/** GET /api/v1/overview/business/?branch= */
+/**
+ * GET /api/v1/overview/business/?branch=
+ *
+ * A block is null when the member lacks its permission or the server has no figures for it.
+ */
 export interface BusinessOverview {
   as_of: Timestamp;
   business_date: CalendarDate;
-  sales_today: { total: Money; count: number; same_day_last_week: Money | null };
-  receivables: { outstanding: Money; open_count: number; overdue: Money; overdue_count: number };
-  stock: { low_stock_count: number; out_of_stock_count: number; expiring_30d_count: number };
+  sales_today: { total: Money; count: number; same_day_last_week: Money | null } | null;
+  receivables: { outstanding: Money; open_count: number; overdue: Money; overdue_count: number } | null;
+  stock: { low_stock_count: number; out_of_stock_count: number; expiring_30d_count: number; expired_count: number } | null;
   attention: AttentionItem[];
   /**
    * Monthly sales for the current year to date, with the same month a year
    * earlier. Months not yet reached are omitted.
    */
-  sales_by_month: { month: CalendarDate; current: Money; previous: Money | null }[];
+  sales_by_month: { month: CalendarDate; current: Money; previous: Money | null }[] | null;
   /** Expenses this month by category, largest first; the tail is folded into key "other". */
-  expenses_this_month: { total: Money; categories: { key: string; label: string; amount: Money }[] };
+  expenses_this_month: { total: Money; categories: { key: string; label: string; amount: Money }[] } | null;
   /** Products at or below their reorder level, most urgent first (a preview; the full list is in Inventory). */
   stock_alerts: {
     id: UUID;
@@ -41,19 +45,18 @@ export interface BusinessOverview {
     on_hand: number;
     reorder_level: number;
     status: "low" | "out";
-  }[];
+  }[] | null;
   stock_alerts_total: number;
-  recent_sales_total_today: number;
+  /** The latest, newest first; not only today's. */
   recent_sales: {
     id: UUID;
     reference: string;
     branch_name: string;
     occurred_at: Timestamp;
-    payment_method: "cash" | "mobile_money" | "card" | "bank_transfer" | "credit";
-    items_count: number;
+    payment_method: "cash" | "mobile_money" | "card" | "bank_transfer" | "mixed" | null;
     total: Money;
-    status: "completed" | "refunded" | "partially_refunded";
-  }[];
+    status: "completed" | "unpaid" | "partly_paid" | "voided" | "refunded";
+  }[] | null;
 }
 
 /** null when the viewer lacks healthcare.patient.read; the server omits the name. */
@@ -80,7 +83,7 @@ export interface HealthcareOverview {
     total: number;
     change_percent: Change;
     registered_this_month: number;
-    /** New registrations, last four months, oldest first. */
+    /** New registrations, last five months, oldest first. */
     registered_by_month: { month: CalendarDate; count: number }[];
   } | null;
   appointments: { total: number; change_percent: Change; confirmed: number; scheduled: number; completed: number } | null;
@@ -99,19 +102,20 @@ export interface HealthcareOverview {
     beds_total: number;
     admissions_today: number;
     discharges_today: number;
-    wards: { id: UUID; name: string; occupied: number; beds: number }[];
   } | null;
   /** The last twelve months, oldest first. */
-  visits_by_month: { month: CalendarDate; completed: number; capacity: number; average_per_day: number }[];
+  visits_by_month: { month: CalendarDate; completed: number; /** null when capacity isn't planned in the system. */ capacity: number | null; average_per_day: number }[];
   /** Visits this month by service, largest first, at most five; the tail is folded into key "other". */
   services_this_month: { key: string; label: string; count: number }[];
-  /** The next five. */
-  upcoming_appointments: { id: UUID; starts_at: Timestamp; patient: PatientName; service: string; location: string }[];
+  /** The next five. null when names need two-step verification first. */
+  upcoming_appointments: { id: UUID; starts_at: Timestamp; patient: PatientName; service: string; location: string }[] | null;
+  /** What opens them when they are null: the authenticator app, or a code by email. */
+  names_need?: "app" | "email";
   /** Samples over the last seven days. */
   laboratory: { completed: number; processing: number; awaiting_collection: number; cancelled: number } | null;
   deliveries: { today: number; change_percent: Change; in_transit: number; completed: number; failed: number } | null;
   billing: { collected_this_month: Money; change_percent: Change; pending: Money; overdue: Money } | null;
-  /** Newest first, at most five. */
+  /** Newest first, at most five. null when the server doesn't record them. */
   recent_events: {
     id: UUID;
     occurred_at: Timestamp;
@@ -120,7 +124,7 @@ export interface HealthcareOverview {
     patient: PatientName;
     detail: string;
     needs_action: boolean;
-  }[];
+  }[] | null;
   metrics: {
     key: string;
     label: string;
@@ -130,7 +134,7 @@ export interface HealthcareOverview {
     change: number;
     change_unit: string;
     improved: boolean;
-  }[];
+  }[] | null;
   tasks: AttentionItem[];
 }
 

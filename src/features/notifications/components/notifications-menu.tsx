@@ -20,7 +20,7 @@ export function NotificationsMenu() {
           className="relative size-10 bg-surface p-0 text-secondary-foreground shadow-card"
           aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
         >
-          <Bell className="size-[18px]" aria-hidden />
+          <Bell className="size-5" aria-hidden />
           {unread > 0 && (
             <span className="absolute top-2 right-2.5 size-1.5 rounded-full bg-destructive ring-2 ring-surface" aria-hidden />
           )}

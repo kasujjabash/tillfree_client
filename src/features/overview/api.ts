@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { isMockMode } from "@/config/env";
 import { useWorkspace } from "@/features/workspace/workspace-provider";
 import { apiRequest } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/query-keys";
@@ -31,7 +32,8 @@ export function useHealthcareOverview() {
         query: { branch: branchId },
         signal,
       }),
-    refetchInterval: 60_000,
+    // Every refresh with patient names is written to the server's access log.
+    refetchInterval: isMockMode ? 60_000 : 300_000,
   });
 }
 

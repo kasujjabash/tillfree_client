@@ -26,7 +26,7 @@ import { OrganisationSwitcher } from "./organisation-switcher";
 import { UserMenu } from "./user-menu";
 
 const ROW =
-  "h-9 gap-2.5 rounded-full pr-2 pl-3.5 text-[13px] leading-[18px] font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-white active:bg-sidebar-accent active:text-white data-active:bg-sidebar-active data-active:text-sidebar data-active:hover:bg-sidebar-active data-active:hover:text-sidebar [&_svg]:size-[18px] data-active:[&_svg]:text-primary-bright group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-[9px]!";
+  "h-9 gap-2.5 rounded-full pr-2 pl-3.5 text-[13px] leading-[18px] font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-white active:bg-sidebar-accent active:text-white data-active:bg-sidebar-active data-active:text-sidebar data-active:hover:bg-sidebar-active data-active:hover:text-sidebar [&_svg]:size-5 data-active:[&_svg]:text-primary-bright group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-[9px]!";
 
 /** Navy navigation rail: organisation at the top, grouped destinations, help and account at the foot. */
 export function AppSidebar() {

@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { MailWarning } from "lucide-react";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -18,9 +18,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FormAlert } from "@/features/authentication/components/auth-panel";
 import { applyApiErrors, Required, SettingsSection } from "@/features/administration/components/form-parts";
 import { LOCALES, TIMEZONES } from "@/features/administration/localisation";
+import { isMockMode } from "@/config/env";
 import { useWorkspace } from "@/features/workspace/workspace-provider";
 import { initials } from "@/lib/formatting";
-import { useProfile, useUpdateProfile } from "../api";
+import { useChangeEmail, useProfile, useUpdateProfile } from "../api";
 import type { Profile } from "../types";
 
 const ORG_DEFAULT = "__org__";
@@ -32,6 +33,8 @@ const schema = z.object({
   job_title: z.string().trim().max(100),
   locale: z.string().min(1),
   timezone: z.string().min(1),
+  /** Live server: changing the email needs the password again. */
+  password: z.string(),
 });
 type Values = z.infer<typeof schema>;
 
@@ -56,6 +59,7 @@ export function ProfileScreen() {
 function ProfileForm({ profile }: { profile: Profile }) {
   const { organisation } = useWorkspace();
   const update = useUpdateProfile();
+  const changeEmail = useChangeEmail();
   const [formError, setFormError] = useState<string | null>(null);
   const toValues = (p: Profile): Values => ({
     full_name: p.full_name,
@@ -64,12 +68,19 @@ function ProfileForm({ profile }: { profile: Profile }) {
     job_title: p.job_title ?? "",
     locale: p.locale,
     timezone: p.timezone ?? ORG_DEFAULT,
+    password: "",
   });
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: toValues(profile) });
 
+  const [pendingEmail, setPendingEmail] = useState(profile.pending_email);
+  const newEmail = useWatch({ control: form.control, name: "email" });
+  const needsPassword = !isMockMode && newEmail.trim().toLowerCase() !== profile.email.toLowerCase();
+
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null);
+    if (needsPassword && !v.password) return form.setError("password", { message: "Enter your password to change your email." });
     try {
+      if (needsPassword) await changeEmail.mutateAsync({ new_email: v.email, password: v.password });
       const next = await update.mutateAsync({
         full_name: v.full_name,
         email: v.email,
@@ -78,8 +89,10 @@ function ProfileForm({ profile }: { profile: Profile }) {
         locale: v.locale,
         timezone: v.timezone === ORG_DEFAULT ? null : v.timezone,
       });
+      const pending = needsPassword ? v.email.toLowerCase() : next.pending_email;
       form.reset(toValues(next));
-      toast.success(next.pending_email && next.pending_email === v.email.toLowerCase() ? `Profile saved. Check ${next.pending_email} to confirm your new email.` : "Profile saved");
+      setPendingEmail(pending);
+      toast.success(pending && pending === v.email.toLowerCase() ? `Profile saved. Check ${pending} to confirm your new email.` : "Profile saved");
     } catch (error) {
       applyApiErrors(form, error, setFormError);
     }
@@ -107,11 +120,11 @@ function ProfileForm({ profile }: { profile: Profile }) {
 
       <FieldGroup className="gap-4">
         {formError && <FormAlert>{formError}</FormAlert>}
-        {profile.pending_email && (
+        {pendingEmail && (
           <div role="status" className="flex gap-2.5 rounded-lg border border-warning/25 bg-warning-subtle px-3 py-2.5 text-meta">
             <MailWarning className="mt-px size-4 shrink-0 text-warning" aria-hidden />
             <p>
-              We sent a confirmation link to <span className="font-medium">{profile.pending_email}</span>. Until you open it, you sign in with {profile.email}.
+              We sent a confirmation link to <span className="font-medium">{pendingEmail}</span>. Until you open it, you sign in with {profile.email}.
             </p>
           </div>
         )}
@@ -129,7 +142,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
               </Field>
             )}
           />
-          <Controller
+          {isMockMode && <Controller
             name="job_title"
             control={form.control}
             render={({ field, fieldState }) => (
@@ -139,7 +152,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
                 <FieldError errors={[fieldState.error]} />
               </Field>
             )}
-          />
+          />}
           <Controller
             name="email"
             control={form.control}
@@ -154,6 +167,21 @@ function ProfileForm({ profile }: { profile: Profile }) {
               </Field>
             )}
           />
+          {needsPassword && (
+            <Controller
+              name="password"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="pf-password">
+                    Your password <Required />
+                  </FieldLabel>
+                  <Input {...field} id="pf-password" type="password" autoComplete="current-password" aria-invalid={fieldState.invalid} />
+                  <FieldError errors={[fieldState.error]} />
+                </Field>
+              )}
+            />
+          )}
           <Controller
             name="phone_e164"
             control={form.control}
@@ -161,7 +189,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
               <Field data-invalid={fieldState.invalid}>
                 <FieldLabel htmlFor="pf-phone">Phone</FieldLabel>
                 <Input {...field} id="pf-phone" type="tel" autoComplete="tel" placeholder="+256 7…" aria-invalid={fieldState.invalid} />
-                <FieldDescription>Used for sign-in codes if you turn on two-step verification.</FieldDescription>
+                {isMockMode && <FieldDescription>Used for sign-in codes if you turn on two-step verification.</FieldDescription>}
                 <FieldError errors={[fieldState.error]} />
               </Field>
             )}

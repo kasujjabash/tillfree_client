@@ -11,13 +11,14 @@ import { cn } from "@/lib/utils";
 
 /** Password rules shown to the person as a checklist while they type. Django re-validates. */
 export const PASSWORD_RULES = [
-  { label: "At least 10 characters", test: (v: string) => v.length >= 10 },
-  { label: "A letter and a number", test: (v: string) => /[a-z]/i.test(v) && /\d/.test(v) },
+  { label: "At least 12 characters", test: (v: string) => v.length >= 12 },
+  { label: "Upper and lower case letters", test: (v: string) => /[a-z]/.test(v) && /[A-Z]/.test(v) },
+  { label: "A number and a symbol", test: (v: string) => /\d/.test(v) && /[^A-Za-z0-9\s]/.test(v) },
 ] as const;
 
 export const newPasswordSchema = z
   .object({
-    password: z.string().refine((v) => PASSWORD_RULES.every((r) => r.test(v)), "Choose a password that meets both rules."),
+    password: z.string().refine((v) => PASSWORD_RULES.every((r) => r.test(v)), "Choose a password that meets every rule."),
     confirm: z.string().min(1, "Type the password again."),
   })
   .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "The passwords don't match." });

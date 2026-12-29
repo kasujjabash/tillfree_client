@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Plus } from "lucide-react";
+import { Download, FlaskConical, House, Plus, Truck, UserRoundCheck } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
@@ -8,12 +8,14 @@ import { Panel } from "@/components/data-display/panel";
 import { ErrorState } from "@/components/feedback/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { isMockMode } from "@/config/env";
 import { useWorkspace } from "@/features/workspace/workspace-provider";
 import { downloadCsv } from "@/lib/csv";
 import { useHealthcareOverview } from "../../api";
 import type { HealthcareOverview } from "../../types";
+import { NextSteps, organisationCounts } from "../live-overview";
 import { CareCalendar } from "./care-calendar";
-import { BedOccupancy, Billing, CareMetrics, Deliveries, Laboratory, RecentEvents, TodaysProfessionals, TopServices, UpcomingAppointments } from "./cards";
+import { Billing, CareMetrics, ComingSoon, Deliveries, Laboratory, RecentEvents, TodaysProfessionals, TopServices, UpcomingAppointments } from "./cards";
 import { KeyFigures } from "./key-figures";
 import { PatientOverview } from "./patient-overview";
 import { PrivacyContext } from "./shared";
@@ -40,6 +42,15 @@ export function HealthcareDashboard() {
   if (!d) return <Loading />;
 
   const calendar = hasModule("healthcare.scheduling") && can("healthcare.appointment.view");
+  // Chosen modules the live server doesn't serve yet.
+  const soon = isMockMode
+    ? []
+    : ([
+        ["healthcare.home_care", "Home-care visits", House],
+        ["healthcare.workforce", "Professionals on duty", UserRoundCheck],
+        ["healthcare.laboratory", "Lab & diagnostics", FlaskConical],
+        ["healthcare.pharmacy", "Medicine deliveries", Truck],
+      ] as const).filter(([module]) => hasModule(module));
   const modules = [
     d.laboratory && <Laboratory key="lab" lab={d.laboratory} />,
     d.deliveries && <Deliveries key="deliveries" deliveries={d.deliveries} />,
@@ -49,7 +60,7 @@ export function HealthcareDashboard() {
   return (
     <PrivacyContext value={privacy}>
       <div className="flex flex-col gap-4">
-        <KeyFigures data={d} />
+        <KeyFigures data={d} extra={isMockMode ? [] : organisationCounts(can)} />
         <div className={calendar ? "grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]" : ""}>
           <PatientOverview months={d.visits_by_month} />
           {calendar && <CareCalendar today={d.business_date} />}
@@ -57,14 +68,23 @@ export function HealthcareDashboard() {
         <Row>
           <TopServices services={d.services_this_month} />
           {d.professionals && <TodaysProfessionals professionals={d.professionals} />}
-          {calendar && <UpcomingAppointments appointments={d.upcoming_appointments} today={d.business_date} />}
+          {calendar && <UpcomingAppointments appointments={d.upcoming_appointments} need={d.names_need} today={d.business_date} />}
+          {!isMockMode && <NextSteps />}
         </Row>
         {modules.length > 0 && <Row>{modules}</Row>}
-        {d.inpatients && <BedOccupancy inpatients={d.inpatients} />}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <RecentEvents events={d.recent_events} />
-          <CareMetrics metrics={d.metrics} />
-        </div>
+        {(d.recent_events || d.metrics) && (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {d.recent_events && <RecentEvents events={d.recent_events} />}
+            {d.metrics && <CareMetrics metrics={d.metrics} />}
+          </div>
+        )}
+        {soon.length > 0 && (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none">
+            {soon.map(([module, title, icon]) => (
+              <ComingSoon key={module} title={title} icon={icon} />
+            ))}
+          </div>
+        )}
       </div>
     </PrivacyContext>
   );
@@ -137,6 +157,6 @@ function figures(d: HealthcareOverview, branch: string): (string | number)[][] {
   add("Lab samples, 7 days", d.laboratory && [["Completed", d.laboratory.completed], ["Processing", d.laboratory.processing], ["Awaiting collection", d.laboratory.awaiting_collection], ["Cancelled", d.laboratory.cancelled]]);
   add("Medicine deliveries", d.deliveries && [["Today", d.deliveries.today], ["In transit", d.deliveries.in_transit], ["Completed", d.deliveries.completed], ["Failed", d.deliveries.failed]]);
   add("Billing", d.billing && (["collected_this_month", "pending", "overdue"] as const).map((k, i) => [`${["Collected this month", "Pending", "Overdue"][i]} (${d.billing!.pending.currency})`, Number(d.billing![k].amount)]));
-  add("Care metrics", d.metrics.map((m) => [`${m.label} (${m.unit})`, m.value]));
+  add("Care metrics", d.metrics?.map((m) => [`${m.label} (${m.unit})`, m.value]));
   return rows;
 }

@@ -2,11 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { apiRequest } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/query-keys";
-import type { OrganisationSummary } from "@/types/api";
-import type { CreateOrganisationInput } from "./types";
+import type { CreatedOrganisationResult, CreateOrganisationInput } from "./types";
 
 export function createOrganisation(input: CreateOrganisationInput) {
-  return apiRequest<OrganisationSummary>("/organisations/", { method: "POST", body: input });
+  return apiRequest<CreatedOrganisationResult>("/organisations/", { method: "POST", body: input });
 }
 
 export function useCreateOrganisation() {

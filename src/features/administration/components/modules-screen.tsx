@@ -11,6 +11,7 @@ import { Page, PageHeader, SectionHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ALL_NAV_ITEMS, canSee, type NavItem } from "@/config/navigation";
+import { isMockMode } from "@/config/env";
 import { useWorkspace } from "@/features/workspace/workspace-provider";
 import type { Industry } from "@/types/api";
 
@@ -84,7 +85,7 @@ export function ModulesScreen() {
     <Page>
       <PageHeader
         title="Modules"
-        description={`${enabledCount} of ${relevant.length} modules are enabled for ${organisation.name}. Modules come with your plan.`}
+        description={`${enabledCount} of ${relevant.length} modules are enabled for ${organisation.name}.${isMockMode ? " Modules come with your plan." : ""}`}
       />
 
       <Tabs value={view} onValueChange={(v) => setView(v as View)} className="mb-5">
@@ -118,10 +119,13 @@ export function ModulesScreen() {
                         )}
                       </div>
                       <p className="mt-1 flex-1 text-body text-muted-foreground">{m.description}</p>
-                      <p className="mt-3 inline-flex items-center gap-1.5 text-meta text-muted-foreground">
-                        {enabled ? <Check className="size-3.5 text-success" aria-hidden /> : <CircleDashed className="size-3.5" aria-hidden />}
-                        {m.plans.length ? `Included in ${m.plans.join(", ")}` : "Included in every plan"}
-                      </p>
+                      {/* The live server has no plans yet. */}
+                      {isMockMode && (
+                        <p className="mt-3 inline-flex items-center gap-1.5 text-meta text-muted-foreground">
+                          {enabled ? <Check className="size-3.5 text-success" aria-hidden /> : <CircleDashed className="size-3.5" aria-hidden />}
+                          {m.plans.length ? `Included in ${m.plans.join(", ")}` : "Included in every plan"}
+                        </p>
+                      )}
                       <div className="mt-4 flex flex-wrap gap-2 border-t pt-3">
                         {enabled ? (
                           <>
@@ -133,13 +137,15 @@ export function ModulesScreen() {
                                 </Link>
                               </Button>
                             )}
-                            {canManage && (
+                            {canManage && isMockMode && (
                               <Button variant="ghost" size="sm" onClick={() => toast.info(`Manage ${m.name}`, { description: "Module settings are coming soon." })}>
                                 Manage
                               </Button>
                             )}
-                            {!nav && !canManage && <span className="text-meta text-muted-foreground">Ready to use</span>}
+                            {!nav && !(canManage && isMockMode) && <span className="text-meta text-muted-foreground">Ready to use</span>}
                           </>
+                        ) : !isMockMode ? (
+                          <span className="text-meta text-muted-foreground">Contact Tillfree support to add it</span>
                         ) : canManage ? (
                           <Button size="sm" onClick={() => toast.success(`${m.name} requested`, { description: "Our team will confirm the change to your plan within one working day." })}>
                             Add to plan

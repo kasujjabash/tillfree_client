@@ -23,14 +23,18 @@ import {
 
 import type { Industry } from "@/types/api";
 
+// Keys are the server's: GET /organisation-options/ and /role-templates/.
 const options = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ value, label }));
 
 export const ORGANISATION_TYPES = options({
-  private_healthcare: "Private healthcare provider",
-  public_healthcare: "Public health facility",
+  private_healthcare_provider: "Private healthcare provider",
+  public_healthcare_provider: "Public health facility",
+  nonprofit_healthcare_provider: "Non-profit healthcare provider",
+  retail_business: "Shop or retail business",
+  service_business: "Service business",
+  private_company: "Private company",
   nonprofit: "Non-profit organisation",
-  company: "Private company",
-  sole_trader: "Sole trader",
+  other: "Other",
 });
 
 export const ORGANISATION_SIZES = options({
@@ -38,7 +42,7 @@ export const ORGANISATION_SIZES = options({
   "11-50": "11–50 people",
   "51-200": "51–200 people",
   "201-500": "201–500 people",
-  "500+": "More than 500 people",
+  "501+": "More than 500 people",
 });
 
 export const COUNTRIES = options({ UG: "Uganda", KE: "Kenya", TZ: "Tanzania", RW: "Rwanda" });
@@ -56,7 +60,7 @@ export const ENVIRONMENTS: Record<
   healthcare: {
     label: "Healthcare Management",
     short: "Healthcare",
-    badge: "Available · MVP",
+    badge: "Available",
     description: "Home treatment, bedside care, nursing, labs, medicine delivery.",
     icon: Activity,
     required: "healthcare.patients",
@@ -110,17 +114,18 @@ export const TEAM_ROLES: Record<Industry, { value: string; label: string }[]> = 
   healthcare: options({
     administrator: "Administrator",
     healthcare_professional: "Healthcare Professional",
-    nurse: "Nurse",
-    laboratory_personnel: "Laboratory Personnel",
-    delivery_personnel: "Delivery Personnel",
-    receptionist: "Receptionist",
+    healthcare_nurse: "Nurse",
+    healthcare_laboratory: "Laboratory Personnel",
+    healthcare_delivery: "Delivery Personnel",
+    healthcare_receptionist: "Receptionist",
+    healthcare_clinical_lead: "Clinical Lead",
   }),
   business: options({
     administrator: "Administrator",
     manager: "Branch Manager",
     cashier: "Cashier",
-    stock_keeper: "Stock Keeper",
-    accountant: "Accountant",
+    storekeeper: "Stock Keeper",
+    staff: "Staff",
   }),
 };
 
@@ -132,7 +137,7 @@ export const defaultModules = (industry: Industry) => {
 /** First thing to do in a new workspace. `path` is relative to the organisation. */
 export const NEXT_STEPS: Record<Industry, { label: string; path: string; module?: string }[]> = {
   healthcare: [
-    { label: "Register your first patient", path: "healthcare/patients" },
+    { label: "Register your first patient", path: "healthcare/patients/new" },
     { label: "Create an appointment or home visit", path: "healthcare/appointments", module: "healthcare.scheduling" },
     { label: "Print QR labels for patient cards", path: "healthcare/patients" },
     { label: "Review role permissions", path: "roles" },

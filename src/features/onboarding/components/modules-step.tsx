@@ -43,7 +43,7 @@ export function ModulesStep() {
                 code !== env.required && "cursor-pointer",
               )}
             >
-              <Icon className={cn("size-[18px] shrink-0", on ? "text-primary" : "text-muted-foreground")} aria-hidden />
+              <Icon className={cn("size-4 shrink-0", on ? "text-primary" : "text-muted-foreground")} aria-hidden />
               <span className="flex-1 truncate">{label}</span>
               <Switch checked={on} onCheckedChange={(v) => toggle(code, v)} aria-disabled={code === env.required || undefined} aria-describedby={code === env.required ? "required-module" : undefined} />
             </label>
@@ -51,7 +51,7 @@ export function ModulesStep() {
         })}
       </div>
       <div id="required-module" className="mt-4 flex gap-3 rounded-xl bg-[#f0f9ff] p-4">
-        <Info className="size-[18px] shrink-0 text-[#0369a1]" aria-hidden />
+        <Info className="size-4 shrink-0 text-[#0369a1]" aria-hidden />
         <div className="-mt-px text-[13.5px] leading-[18px]">
           <p className="font-medium">{required.label} is required</p>
           <p className="mt-0.5 text-secondary-foreground">

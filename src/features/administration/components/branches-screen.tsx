@@ -5,6 +5,7 @@ import { Building2, MapPin, Store, Users } from "lucide-react";
 import { StatusBadge, type StatusTone } from "@/components/feedback/status-badge";
 import { SortableHeader } from "@/components/tables/data-table-controls";
 import { RecordsScreen } from "@/features/records/components/records-screen";
+import { forLive } from "@/features/records/for-live";
 import type { RecordScreenConfig } from "@/features/records/types";
 import { formatDate, formatNumber } from "@/lib/formatting";
 import { type BranchRecord, DISTRICTS } from "../types";
@@ -33,10 +34,10 @@ const config: RecordScreenConfig<BranchRecord> = {
     { key: "district", title: "District", options: DISTRICTS.map((d) => ({ value: d, label: d })) },
   ],
   stats: [
-    { key: "total", label: "Branches", icon: Building2, tint: "blue", detail: (s) => `${s.active ?? 0} open` },
-    { key: "active", label: "Open", icon: Store, tint: "green", detail: () => "Trading today" },
-    { key: "staff", label: "Staff", icon: Users, tint: "violet", detail: () => "Assigned to a branch" },
-    { key: "districts", label: "Districts", icon: MapPin, tint: "amber", detail: () => "Where you operate" },
+    { key: "total", label: "Branches", icon: Building2, detail: (s) => `${s.active ?? 0} open` },
+    { key: "active", label: "Open", icon: Store, detail: () => "Trading today" },
+    { key: "staff", label: "Staff", icon: Users, detail: () => "Assigned to a branch" },
+    { key: "districts", label: "Districts", icon: MapPin, detail: () => "Where you operate" },
   ],
   columns: (ctx) => [
     {
@@ -48,7 +49,8 @@ const config: RecordScreenConfig<BranchRecord> = {
         <div className="min-w-0">
           <p className="truncate font-medium">{row.original.name}</p>
           <p className="truncate text-meta text-muted-foreground">
-            <span className="font-mono">{row.original.code}</span> · {row.original.district}
+            {row.original.code && <span className="font-mono">{row.original.code} · </span>}
+            {row.original.district}
           </p>
         </div>
       ),
@@ -126,6 +128,40 @@ const config: RecordScreenConfig<BranchRecord> = {
   emptyDescription: "Add each shop or facility so sales, stock and staff can be tracked by location.",
 };
 
+const screen = forLive(config, {
+  without: { columns: ["manager", "staff_count"] },
+  changeFields: { code: { required: false }, address: { required: false } },
+  config: {
+    description: "Your locations. People can work at one branch or all of them.",
+    searchPlaceholder: "Search by name or code",
+    sortFields: { name: "name", opened_at: "opened_at" },
+    defaultSorting: [{ id: "name", desc: false }],
+    renderMobileRow: (b) => (
+      <div className="px-3 py-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <p className="truncate font-medium">{b.name}</p>
+          {badge(b)}
+        </div>
+        <p className="mt-0.5 truncate text-meta text-muted-foreground">{b.address || b.district || b.code}</p>
+      </div>
+    ),
+  },
+  detail: {
+    sections: (b, ctx) => [
+      {
+        title: "Location",
+        items: [
+          { label: "Address", value: b.address || "—", wide: true },
+          { label: "District", value: b.district || "—" },
+          { label: "Phone", value: b.phone_e164 ?? "—" },
+          { label: "Time zone", value: b.timezone },
+          { label: "Added", value: formatDate(b.opened_at, ctx.format) },
+        ],
+      },
+    ],
+  },
+});
+
 export function BranchesScreen() {
-  return <RecordsScreen config={config} />;
+  return <RecordsScreen config={screen} />;
 }

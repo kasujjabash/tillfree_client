@@ -75,10 +75,10 @@ const config: RecordScreenConfig<Prescription> = {
     ],
   },
   stats: [
-    { key: "to_dispense", label: "To dispense", icon: PillBottle, tint: "amber", detail: (s) => (s.to_dispense ? `Oldest waiting ${s.oldest_wait ?? 0} min` : "Queue is clear") },
-    { key: "partially_dispensed", label: "Partly dispensed", icon: PackageX, tint: "yellow", detail: () => "Some items out of stock" },
-    { key: "dispensed_today", label: "Dispensed today", icon: Pill, tint: "green", detail: () => "Prescriptions handed over" },
-    { key: "value_today", label: "Dispensed value today", icon: Banknote, tint: "violet", detail: () => "At list prices" },
+    { key: "to_dispense", label: "To dispense", icon: PillBottle, detail: (s) => (s.to_dispense ? `Oldest waiting ${s.oldest_wait ?? 0} min` : "Queue is clear") },
+    { key: "partially_dispensed", label: "Partly dispensed", icon: PackageX, detail: () => "Some items out of stock" },
+    { key: "dispensed_today", label: "Dispensed today", icon: Pill, detail: () => "Prescriptions handed over" },
+    { key: "value_today", label: "Dispensed value today", icon: Banknote, detail: () => "At list prices" },
   ],
   columns: (ctx) => [
     {

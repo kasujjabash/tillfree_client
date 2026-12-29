@@ -1,55 +1,23 @@
-import { cn } from "@/lib/utils";
+import { useId } from "react";
 
-export interface RingPart {
-  key: string;
-  value: number;
-  color: string;
-}
-
-/**
- * A plain ring split into parts, starting at twelve o'clock. Decorative: the
- * legend beside it must carry every value.
- */
-export function Ring({
-  parts,
-  size,
-  thickness,
-  gap = 0,
-  track = "var(--muted)",
-  className,
-  children,
-}: {
-  parts: RingPart[];
-  size: number;
-  thickness: number;
-  /** Space between parts, in pixels. */
-  gap?: number;
-  track?: string;
-  className?: string;
-  children?: React.ReactNode;
-}) {
-  const shown = parts.filter((p) => p.value > 0);
-  const total = shown.reduce((sum, p) => sum + p.value, 0);
+/** One share of a whole as a ring that sweeps in from twelve o'clock. Decorative: show the number beside or inside it. */
+export function Gauge({ percent, size, thickness, children }: { percent: number; size: number; thickness: number; children?: React.ReactNode }) {
+  const id = `gauge${useId().replace(/\W/g, "")}`;
   const radius = (size - thickness) / 2;
   const length = 2 * Math.PI * radius;
-  const space = shown.length > 1 ? gap : 0;
-  const starts = shown.map((_, i) => shown.slice(0, i).reduce((sum, p) => sum + p.value, 0));
-
+  const share = Math.min(100, Math.max(0, percent)) / 100;
+  const circle = { cx: size / 2, cy: size / 2, r: radius };
   return (
-    <div className={cn("relative shrink-0", className)} style={{ width: size, height: size }}>
-      <svg aria-hidden viewBox={`0 0 ${size} ${size}`} className="size-full -rotate-90" fill="none" strokeWidth={thickness}>
-        {total === 0 && <circle cx={size / 2} cy={size / 2} r={radius} stroke={track} />}
-        {shown.map((p, i) => (
-          <circle
-            key={p.key}
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            stroke={p.color}
-            strokeDasharray={`${Math.max(1, (p.value / total) * length - space)} ${length}`}
-            strokeDashoffset={-((starts[i] / total) * length + space / 2)}
-          />
-        ))}
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg aria-hidden viewBox={`0 0 ${size} ${size}`} className="size-full -rotate-90" fill="none">
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="var(--primary)" />
+            <stop offset="100%" stopColor="var(--primary-bright)" />
+          </linearGradient>
+        </defs>
+        <circle {...circle} stroke="var(--primary-subtle)" strokeWidth={thickness} />
+        {share > 0 && <circle {...circle} className="animate-sweep" stroke={`url(#${id})`} strokeWidth={thickness} strokeLinecap="round" strokeDasharray={`${share * length} ${length}`} />}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
     </div>

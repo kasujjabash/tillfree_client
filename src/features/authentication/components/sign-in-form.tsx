@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
@@ -14,6 +14,7 @@ import { describeError, isApiError } from "@/lib/api/errors";
 import { useAuth } from "../auth-provider";
 import { FormAlert } from "./auth-panel";
 import { GoogleButton, OrDivider } from "./google-button";
+import { TwoStepForm } from "./two-step-form";
 
 const schema = z.object({
   identifier: z
@@ -25,17 +26,20 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-const REASONS: Record<string, string> = {
-  session_expired: "Your session ended. Sign in again to continue where you left off.",
-  password_reset: "Your password was changed. Sign in with your new password.",
-  invitation_accepted: "Your account is ready. Sign in to start working with your team.",
-  confirm_email: "Your account is ready. Confirm your email from the link we sent, then sign in.",
+const REASONS: Record<string, { tone: "success" | "warning"; text: string }> = {
+  session_expired: { tone: "warning", text: "Your session ended. Sign in again to continue where you left off." },
+  password_reset: { tone: "success", text: "Your password was changed. Sign in with your new password." },
+  invitation_accepted: { tone: "success", text: "Your account is ready. Sign in to start working with your team." },
+  email_confirmed: { tone: "success", text: "Your email is confirmed. Sign in to set up your organisation." },
+  email_changed: { tone: "success", text: "Your new email is confirmed. Sign in with it from now on." },
 };
 
 export function SignInForm() {
   const { signIn } = useAuth();
+  const router = useRouter();
   const reason = REASONS[useSearchParams().get("reason") ?? ""];
   const [formError, setFormError] = useState<string | null>(null);
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
 
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -47,7 +51,10 @@ export function SignInForm() {
     setFormError(null);
     try {
       // RedirectIfAuthenticated navigates (to `next` when present) once status flips.
-      await signIn({ email: values.identifier, password: values.password, remember_me: values.remember });
+      const next = await signIn({ email: values.identifier, password: values.password, remember_me: values.remember });
+      if (next.mfa_token) setMfaToken(next.mfa_token);
+      // A temporary password only opens the page where they choose their own.
+      if (next.invitation_token) router.push(`/accept-invitation#token=${encodeURIComponent(next.invitation_token)}`);
     } catch (error) {
       // Same message whether the account exists or not.
       setFormError(
@@ -59,14 +66,27 @@ export function SignInForm() {
     }
   }
 
+  if (mfaToken) {
+    return (
+      <TwoStepForm
+        mfaToken={mfaToken}
+        onRestart={(message) => {
+          setMfaToken(null);
+          setFormError(message ?? null);
+          form.setValue("password", "");
+        }}
+      />
+    );
+  }
+
   return (
     <div className="m-auto w-full max-w-[428px] px-1 py-8">
       <h1 className="text-center font-display text-[30px] leading-[44px] font-semibold sm:text-[36px]">Welcome back</h1>
       <p className="mt-5 text-center text-[14.5px] text-muted-foreground">Sign in to your Tillfree workspace</p>
       <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="mt-5">
         {(formError || reason) && (
-          <FormAlert tone={formError ? "danger" : "info"} className="mb-5">
-            {formError ?? reason}
+          <FormAlert tone={formError ? "danger" : reason?.tone} className="mb-5">
+            {formError ?? reason?.text}
           </FormAlert>
         )}
         <TextField label="Email or phone number" autoComplete="username" placeholder="you@example.com" error={errors.identifier?.message} {...form.register("identifier")} />

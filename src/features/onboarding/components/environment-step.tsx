@@ -1,5 +1,6 @@
 "use client";
 
+import { IconChip } from "@/components/data-display/icon-chip";
 import { CircleCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 
@@ -44,9 +45,7 @@ export function EnvironmentStep() {
             >
               <input type="radio" name="environment" value={key} checked={selected} onChange={() => select(key)} className="sr-only" />
               <span className="flex items-center gap-3">
-                <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", selected ? "bg-primary text-white" : "bg-muted")}>
-                  <Icon className="size-5" aria-hidden />
-                </span>
+                <IconChip icon={Icon} size="md" className={selected ? "bg-background" : undefined} />
                 <span className="flex-1">
                   <span className="block font-display text-[15px] leading-[22px] font-semibold">{env.label}</span>
                   <Tag tone={selected ? "info" : "success"} className="mt-1">
@@ -62,12 +61,10 @@ export function EnvironmentStep() {
         {FUTURE_ENVIRONMENTS.map(({ label, icon: Icon }) => (
           <div key={label} className="rounded-[20px] p-5 opacity-60 shadow-soft">
             <div className="flex items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted">
-                <Icon className="size-5" aria-hidden />
-              </span>
+              <IconChip icon={Icon} size="md" />
               <div>
                 <p className="font-display text-[15px] leading-[22px] font-semibold">{label}</p>
-                <Tag className="mt-1">Future</Tag>
+                <Tag className="mt-1">Coming soon</Tag>
               </div>
             </div>
             <p className="mt-2.5 text-[13px] leading-[18px] text-secondary-foreground">Planned industry experience.</p>

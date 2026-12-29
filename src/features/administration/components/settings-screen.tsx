@@ -15,7 +15,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { SecuritySections } from "@/features/account/components/security-screen";
 import { FormAlert } from "@/features/authentication/components/auth-panel";
+import { isMockMode } from "@/config/env";
 import { useWorkspace } from "@/features/workspace/workspace-provider";
 import { formatDateTime } from "@/lib/formatting";
 import { useOrganisationSettings, useUpdateOrganisationSettings } from "../api";
@@ -47,7 +49,7 @@ export function SettingsScreen() {
       <PageHeader
         title="Settings"
         description={
-          settings.data
+          settings.data?.updated_at
             ? `How ${organisation.name} appears on receipts and how Tillfree formats dates and money. Last changed ${formatDateTime(settings.data.updated_at, format)}.`
             : `How ${organisation.name} appears on receipts and how Tillfree formats dates and money.`
         }
@@ -69,7 +71,8 @@ export function SettingsScreen() {
             <TabsTrigger value="general" className="px-3">General</TabsTrigger>
             <TabsTrigger value="localisation" className="px-3">Localisation</TabsTrigger>
             <TabsTrigger value="tax" className="px-3">Tax & receipts</TabsTrigger>
-            <TabsTrigger value="notifications" className="px-3">Notifications</TabsTrigger>
+            {isMockMode && <TabsTrigger value="notifications" className="px-3">Notifications</TabsTrigger>}
+            <TabsTrigger value="security" className="px-3">Sign-in & security</TabsTrigger>
           </TabsList>
           <TabsContent value="general">
             <GeneralSection s={settings.data} canEdit={canEdit} />
@@ -82,6 +85,10 @@ export function SettingsScreen() {
           </TabsContent>
           <TabsContent value="notifications">
             <NotificationsSection s={settings.data} canEdit={canEdit} />
+          </TabsContent>
+          <TabsContent value="security">
+            <p className="mb-4 text-body text-muted-foreground">These are for your own account, in every organisation you belong to.</p>
+            <SecuritySections />
           </TabsContent>
         </Tabs>
       )}
@@ -204,6 +211,7 @@ function ReadOnlyField({ label, value, description }: { label: string; value: st
 const phone = z.string().trim().refine((x) => !x || /^\+?[0-9 ()-]{7,20}$/.test(x), "Enter a valid phone number, e.g. +256 312 104 500.");
 const email = z.string().trim().refine((x) => !x || z.email().safeParse(x).success, "Enter a valid email address.");
 
+// Settings hidden behind isMockMode have no field on the server yet.
 const generalSchema = z.object({
   name: z.string().trim().min(2, "Enter the organisation's name.").max(120),
   legal_name: z.string().trim().min(2, "Enter the registered legal name.").max(200),
@@ -230,6 +238,7 @@ function GeneralSection({ s, canEdit }: { s: OrganisationSettings; canEdit: bool
           <TextField form={form} name="phone_e164" label="Phone" type="tel" disabled={!canEdit} placeholder="+256 …" />
           <TextField form={form} name="email" label="Email" type="email" disabled={!canEdit} />
         </div>
+        {isMockMode && (
         <Controller
           name="address"
           control={form.control}
@@ -241,6 +250,7 @@ function GeneralSection({ s, canEdit }: { s: OrganisationSettings; canEdit: bool
             </Field>
           )}
         />
+        )}
       </FieldGroup>
     </SettingsSection>
   );
@@ -268,6 +278,8 @@ function LocalisationSection({ s, canEdit }: { s: OrganisationSettings; canEdit:
           <ReadOnlyField label="Base currency" value={s.base_currency} description="Can't be changed after setup, so past figures stay correct." />
           <SelectField form={form} name="timezone" label="Time zone" options={TIMEZONES} disabled={!canEdit} />
           <SelectField form={form} name="locale" label="Language and number format" options={LOCALES} disabled={!canEdit} />
+          {isMockMode && (
+            <>
           <SelectField
             form={form}
             name="date_format"
@@ -289,6 +301,8 @@ function LocalisationSection({ s, canEdit }: { s: OrganisationSettings; canEdit:
               { value: "sunday", label: "Sunday" },
             ]}
           />
+            </>
+          )}
         </div>
       </FieldGroup>
     </SettingsSection>
@@ -318,7 +332,7 @@ function TaxSection({ s, canEdit }: { s: OrganisationSettings; canEdit: boolean 
         {formError && <FormAlert>{formError}</FormAlert>}
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField form={form} name="tax_id" label="Tax ID (TIN)" inputMode="numeric" disabled={!canEdit} description="10 digits, from URA." />
-          <TextField form={form} name="vat_rate" label="VAT rate (%)" inputMode="decimal" disabled={!canEdit} description="Standard rate in Uganda is 18%." />
+          {isMockMode && <TextField form={form} name="vat_rate" label="VAT rate (%)" inputMode="decimal" disabled={!canEdit} description="Standard rate in Uganda is 18%." />}
         </div>
         <div className="rounded-lg border px-3.5">
           <Controller

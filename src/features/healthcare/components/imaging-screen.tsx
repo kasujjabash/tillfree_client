@@ -64,10 +64,10 @@ const config: RecordScreenConfig<ImagingRequest> = {
     ],
   },
   stats: [
-    { key: "waiting", label: "Waiting for a scan", icon: CalendarClock, tint: "amber", detail: (s) => `${s.scheduled ?? 0} scheduled · ${s.urgent_waiting ?? 0} urgent` },
-    { key: "done_today", label: "Scanned today", icon: ScanLine, tint: "blue", detail: () => "Examinations completed" },
-    { key: "to_report", label: "Awaiting report", icon: FileClock, tint: "yellow", detail: () => "Scanned, report not written" },
-    { key: "average_report_hours", label: "Report time, hours", icon: Timer, tint: "violet", detail: () => "Scan to report, last 2 weeks" },
+    { key: "waiting", label: "Waiting for a scan", icon: CalendarClock, detail: (s) => `${s.scheduled ?? 0} scheduled · ${s.urgent_waiting ?? 0} urgent` },
+    { key: "done_today", label: "Scanned today", icon: ScanLine, detail: () => "Examinations completed" },
+    { key: "to_report", label: "Awaiting report", icon: FileClock, detail: () => "Scanned, report not written" },
+    { key: "average_report_hours", label: "Report time, hours", icon: Timer, detail: () => "Scan to report, last 2 weeks" },
   ],
   columns: (ctx) => [
     {

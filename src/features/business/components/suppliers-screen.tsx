@@ -2,9 +2,11 @@
 
 import { ClipboardList, HandCoins, Truck, Users } from "lucide-react";
 
+import { isMockMode } from "@/config/env";
 import { StatusBadge, type StatusTone } from "@/components/feedback/status-badge";
 import { SortableHeader } from "@/components/tables/data-table-controls";
 import { RecordsScreen } from "@/features/records/components/records-screen";
+import { forLive } from "@/features/records/for-live";
 import type { RecordScreenConfig } from "@/features/records/types";
 import { formatDate, formatMoney, formatNumber } from "@/lib/formatting";
 import type { Money } from "@/types/api";
@@ -66,10 +68,10 @@ const config: RecordScreenConfig<Supplier> = {
   ],
   tabs: { key: "has_balance", options: [{ value: null, label: "All suppliers" }, { value: "yes", label: "We owe" }] },
   stats: [
-    { key: "total", label: "Suppliers", icon: Users, tint: "blue", detail: (s) => `${s.active ?? 0} active` },
-    { key: "payable", label: "You owe", icon: HandCoins, tint: "amber", detail: (s) => `To ${count(s.with_balance, "supplier")}` },
-    { key: "open_orders", label: "Open orders", icon: ClipboardList, tint: "violet", detail: () => "Ordered, not yet fully received" },
-    { key: "purchased_90d", label: "Bought in 90 days", icon: Truck, tint: "green", detail: (s) => `${count(s.ordering_suppliers, "supplier")} used` },
+    { key: "total", label: "Suppliers", icon: Users, detail: (s) => `${s.active ?? 0} active` },
+    { key: "payable", label: "You owe", icon: HandCoins, detail: (s) => `To ${count(s.with_balance, "supplier")}` },
+    { key: "open_orders", label: "Open orders", icon: ClipboardList, detail: () => "Ordered, not yet fully received" },
+    { key: "purchased_90d", label: "Bought in 90 days", icon: Truck, detail: (s) => `${count(s.ordering_suppliers, "supplier")} used` },
   ],
   columns: (ctx) => [
     {
@@ -81,7 +83,7 @@ const config: RecordScreenConfig<Supplier> = {
         <div className="min-w-0">
           <p className="truncate font-medium">{row.original.name}</p>
           <p className="truncate text-meta text-muted-foreground">
-            {row.original.code} · {row.original.town}
+            {[row.original.code, row.original.town].filter(Boolean).join(" · ")}
           </p>
         </div>
       ),
@@ -97,6 +99,7 @@ const config: RecordScreenConfig<Supplier> = {
         </div>
       ),
     },
+    ...(isMockMode ? [] : [{ id: "phone", meta: { label: "Phone" }, header: "Phone", cell: ({ row }: { row: { original: Supplier } }) => <span className="tabular-nums">{row.original.phone_e164 ?? "—"}</span> }]),
     { id: "email", meta: { label: "Email" }, header: "Email", cell: ({ row }) => <span className="text-muted-foreground">{row.original.email ?? "—"}</span> },
     { id: "supplies", meta: { label: "Supplies" }, header: "Supplies", cell: ({ row }) => <span className="text-muted-foreground">{PRODUCT_CATEGORY[row.original.supplies]}</span> },
     { id: "terms", meta: { label: "Terms" }, header: "Terms", cell: ({ row }) => <span className="text-muted-foreground">{TERMS[row.original.payment_terms]}</span> },
@@ -193,6 +196,36 @@ const config: RecordScreenConfig<Supplier> = {
   emptyDescription: "Add the businesses you buy stock from so you can order from them and track what you owe.",
 };
 
+const screen = forLive(config, {
+  without: { columns: ["supplies", "terms", "total_purchased", "balance", "last_order_at", "contact"], fields: ["supplies", "payment_terms", "contact_name"] },
+  changeFields: { town: { label: "Address", required: false, placeholder: "e.g. Plot 4, Main Street, Jinja", wide: true }, tin: { description: undefined } },
+  config: {
+    description: "Who you buy stock from.",
+    searchPlaceholder: "Search by name",
+    defaultColumnVisibility: {},
+    renderMobileRow: (s) => (
+      <div className="px-3 py-2.5">
+        <p className="truncate font-medium">{s.name}</p>
+        <p className="mt-0.5 truncate text-meta text-muted-foreground">{s.phone_e164 ?? s.email ?? s.town}</p>
+      </div>
+    ),
+  },
+  detail: {
+    subtitle: (s) => s.town,
+    sections: (s) => [
+      {
+        title: "Contact",
+        items: [
+          { label: "Phone", value: s.phone_e164 ?? "—" },
+          { label: "Email", value: s.email ?? "—" },
+          { label: "Address", value: s.town || "—", wide: true },
+          { label: "TIN", value: s.tin ?? "Not given" },
+        ],
+      },
+    ],
+  },
+});
+
 export function SuppliersScreen() {
-  return <RecordsScreen config={config} />;
+  return <RecordsScreen config={screen} />;
 }

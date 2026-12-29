@@ -52,7 +52,7 @@ export function healthcareOverview(access: WorkspaceAccess): HealthcareOverview 
       total: 2418,
       change_percent: 4.2,
       registered_this_month: 62,
-      registered_by_month: [35, 52, 42, 62].map((count, i) => ({ month: monthStart(3 - i), count })),
+      registered_by_month: [29, 35, 52, 42, 62].map((count, i) => ({ month: monthStart(4 - i), count })),
     }),
     appointments: when(scheduling, { total: 46, change_percent: 12, confirmed: 31, scheduled: 9, completed: 6 }),
     home_care: when(homeCare, { active: 12, in_progress: 8, en_route: 4 }),
@@ -74,7 +74,6 @@ export function healthcareOverview(access: WorkspaceAccess): HealthcareOverview 
       beds_total: wards.reduce((n, w) => n + w.beds, 0),
       admissions_today: 6,
       discharges_today: 4,
-      wards,
     }),
     visits_by_month: visits.map(([completed, capacity], i) => {
       const month = monthStart(visits.length - 1 - i);

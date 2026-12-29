@@ -86,10 +86,10 @@ const config: RecordScreenConfig<Admission> = {
     ],
   },
   stats: [
-    { key: "admitted", label: "Admitted now", icon: BedDouble, tint: "blue", detail: (s) => `${s.awaiting_discharge ?? 0} awaiting discharge` },
-    { key: "occupancy", label: "Bed occupancy", icon: Gauge, tint: "amber", kind: "percent", detail: (s) => `${s.admitted ?? 0} of ${s.beds_total ?? 0} beds in use` },
-    { key: "admissions_today", label: "Admitted today", icon: DoorOpen, tint: "green", detail: (s) => `${s.discharges_today ?? 0} discharged today` },
-    { key: "average_stay", label: "Average stay, days", icon: CalendarRange, tint: "violet", detail: () => "Discharges in the last 30 days" },
+    { key: "admitted", label: "Admitted now", icon: BedDouble, detail: (s) => `${s.awaiting_discharge ?? 0} awaiting discharge` },
+    { key: "occupancy", label: "Bed occupancy", icon: Gauge, kind: "percent", detail: (s) => `${s.admitted ?? 0} of ${s.beds_total ?? 0} beds in use` },
+    { key: "admissions_today", label: "Admitted today", icon: DoorOpen, detail: (s) => `${s.discharges_today ?? 0} discharged today` },
+    { key: "average_stay", label: "Average stay, days", icon: CalendarRange, detail: () => "Discharges in the last 30 days" },
   ],
   insights: (summary) => <WardOccupancyPanel summary={summary} />,
   columns: (ctx) => [
@@ -237,7 +237,7 @@ function WardOccupancyPanel({ summary }: { summary: RecordSummary | undefined })
                     aria-valuenow={w.occupied}
                     aria-valuetext={`${w.occupied} of ${w.beds} beds occupied`}
                   >
-                    <div className={cn("h-full rounded-full", full ? "bg-warning" : "bg-[var(--chart-1)]")} style={{ width: `${Math.min(100, share * 100)}%` }} />
+                    <div className={cn("h-full animate-grow-w rounded-full", full ? "bg-warning" : "bg-[var(--chart-1)]")} style={{ width: `${Math.min(100, share * 100)}%` }} />
                   </div>
                 </li>
               );

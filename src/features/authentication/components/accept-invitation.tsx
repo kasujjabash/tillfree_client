@@ -1,21 +1,24 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Building2, MailX } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { FullPageLoader } from "@/components/feedback/full-page-loader";
 import { Spinner } from "@/components/feedback/spinner";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { describeError, isApiError } from "@/lib/api/errors";
-import { acceptInvitation, getInvitation } from "../api";
+import { queryKeys } from "@/lib/api/query-keys";
+import { acceptInvitation, getInvitation, joinOrganisation } from "../api";
+import { useAuth } from "../auth-provider";
+import { useLinkToken } from "../link-token";
 import { AuthPanel, FormAlert } from "./auth-panel";
 import { NewPasswordFields, newPasswordSchema } from "./new-password-fields";
 
@@ -29,9 +32,11 @@ const back = (
   </Link>
 );
 
-/** Landing page for the emailed invitation link: /accept-invitation?token=… */
+const loading = <FullPageLoader label="Loading your invitation" />;
+
+/** Landing page for the emailed invitation link: /accept-invitation#token=… */
 export function AcceptInvitation() {
-  const token = useSearchParams().get("token");
+  const token = useLinkToken();
   const invitation = useQuery({
     queryKey: ["invitation", token],
     queryFn: ({ signal }) => getInvitation(token!, signal),
@@ -39,7 +44,8 @@ export function AcceptInvitation() {
     retry: false,
   });
 
-  if (!token || (isApiError(invitation.error) && invitation.error.status === 404)) {
+  if (token === null) return loading;
+  if (!token || (isApiError(invitation.error) && [400, 404, 410].includes(invitation.error.status))) {
     return (
       <AuthPanel title="This invitation can't be used" footer={back}>
         <div className="flex gap-3">
@@ -61,17 +67,7 @@ export function AcceptInvitation() {
       </AuthPanel>
     );
   }
-  if (!invitation.data) {
-    return (
-      <AuthPanel title="Loading your invitation">
-        <div className="space-y-3" aria-busy>
-          <Skeleton className="h-4 w-3/4" />
-          <Skeleton className="h-4 w-1/2" />
-          <Skeleton className="h-9 w-full" />
-        </div>
-      </AuthPanel>
-    );
-  }
+  if (!invitation.data) return loading;
 
   const inv = invitation.data;
   const intro = (
@@ -85,29 +81,74 @@ export function AcceptInvitation() {
   );
 
   if (inv.account_exists) {
+    return <JoinWithAccount token={token} email={inv.email} intro={intro} />;
+  }
+
+  return <CreateAccountForm token={token} email={inv.email} name={inv.full_name ?? ""} intro={intro} />;
+}
+
+function JoinWithAccount({ token, email, intro }: { token: string; email: string; intro: React.ReactNode }) {
+  const { status, user, signOut } = useAuth();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const join = useMutation({
+    mutationFn: () => joinOrganisation(token),
+    onSuccess: ({ slug }) => {
+      queryClient.removeQueries({ queryKey: queryKeys.me.memberships() });
+      router.replace(`/${slug}/overview`);
+    },
+  });
+
+  // Until the session is known, "Sign in to accept" could be wrong.
+  if (status === "loading") return loading;
+  if (status === "authenticated" && user?.email.toLowerCase() === email.toLowerCase()) {
     return (
-      <AuthPanel title="Join your team" description={`Sign in as ${inv.email} to accept.`} footer={back}>
+      <AuthPanel title="Join your team" description={`Signed in as ${email}.`}>
         {intro}
-        <Button asChild size="lg" className="w-full">
-          <Link href={`/sign-in?next=${encodeURIComponent("/select-organisation")}`}>Sign in to accept</Link>
+        {join.isError && <FormAlert className="mb-4">{describeError(join.error)}</FormAlert>}
+        <Button size="lg" className="w-full" onClick={() => join.mutate()} disabled={join.isPending || join.isSuccess}>
+          {join.isPending && <Spinner size={16} className="text-current" />}
+          Accept and join
         </Button>
       </AuthPanel>
     );
   }
-
-  return <CreateAccountForm token={token} email={inv.email} intro={intro} />;
+  const here = encodeURIComponent(`/accept-invitation?token=${encodeURIComponent(token)}`);
+  return (
+    <AuthPanel title="Join your team" description={`Sign in as ${email} to accept.`} footer={back}>
+      {intro}
+      {status === "authenticated" && user ? (
+        <>
+          <FormAlert tone="info" className="mb-4">
+            You&apos;re signed in as {user.email}. Sign out first, then sign in as {email}.
+          </FormAlert>
+          <Button size="lg" className="w-full" onClick={() => signOut()}>
+            Sign out
+          </Button>
+        </>
+      ) : (
+        <Button asChild size="lg" className="w-full">
+          <Link href={`/sign-in?next=${here}`}>Sign in to accept</Link>
+        </Button>
+      )}
+    </AuthPanel>
+  );
 }
 
-function CreateAccountForm({ token, email, intro }: { token: string; email: string; intro: React.ReactNode }) {
+function CreateAccountForm({ token, email, name, intro }: { token: string; email: string; name: string; intro: React.ReactNode }) {
   const router = useRouter();
+  const { startSession } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);
-  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { full_name: "", password: "", confirm: "" } });
+  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { full_name: name, password: "", confirm: "" } });
 
   async function onSubmit(values: Values) {
     setFormError(null);
     try {
-      await acceptInvitation({ token, full_name: values.full_name, password: values.password });
-      router.replace("/sign-in?reason=invitation_accepted");
+      const session = await acceptInvitation({ token, full_name: values.full_name, password: values.password });
+      if (session?.access) {
+        await startSession(session.access);
+        router.replace("/select-organisation");
+      } else router.replace("/sign-in?reason=invitation_accepted");
     } catch (error) {
       const fe = isApiError(error) ? error.fieldErrors : [];
       const pw = fe.find((f) => f.field === "password");
@@ -117,7 +158,7 @@ function CreateAccountForm({ token, email, intro }: { token: string; email: stri
   }
 
   return (
-    <AuthPanel title="Create your account" description="You'll use these details to sign in to Tillfree." footer={back}>
+    <AuthPanel title="Choose your password" description="You'll sign in to Tillfree with this email and your own password from now on." footer={back}>
       {intro}
       <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <FieldGroup className="gap-5">

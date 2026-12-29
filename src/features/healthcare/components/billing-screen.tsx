@@ -66,16 +66,15 @@ const config: RecordScreenConfig<Bill> = {
     ],
   },
   stats: [
-    { key: "collected_today", label: "Collected today", icon: Banknote, tint: "green", detail: (s) => `${s.bills_today ?? 0} bills raised today` },
-    { key: "outstanding", label: "Outstanding", icon: HandCoins, tint: "amber", detail: (s) => `${s.outstanding_count ?? 0} bills not fully paid` },
+    { key: "collected_today", label: "Collected today", icon: Banknote, detail: (s) => `${s.bills_today ?? 0} bills raised today` },
+    { key: "outstanding", label: "Outstanding", icon: HandCoins, detail: (s) => `${s.outstanding_count ?? 0} bills not fully paid` },
     {
       key: "claims_ready",
       label: "Claims to submit",
       icon: FileStack,
-      tint: "blue",
       detail: (s, ctx) => (s.claims_ready_value ? `Worth ${formatMoney(s.claims_ready_value as Money, ctx.format)}` : undefined),
     },
-    { key: "mobile_money_share", label: "Paid by mobile money", icon: Smartphone, tint: "violet", kind: "percent", detail: () => "Of collections, last 30 days" },
+    { key: "mobile_money_share", label: "Paid by mobile money", icon: Smartphone, kind: "percent", detail: () => "Of collections, last 30 days" },
   ],
   insights: (summary, ctx) => <BillingInsights summary={summary} ctx={ctx} />,
   columns: (ctx) => [
@@ -253,7 +252,7 @@ function BillingInsights({ summary, ctx }: { summary: RecordSummary | undefined;
                     <span className="shrink-0 font-medium tabular-nums">{formatMoney(o.amount, ctx.format)}</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
-                    <div className="h-full rounded-full bg-[var(--chart-1)]" style={{ width: `${(Number(o.amount.amount) / maxOwed) * 100}%` }} />
+                    <div className="h-full animate-grow-w rounded-full bg-[var(--chart-1)]" style={{ width: `${(Number(o.amount.amount) / maxOwed) * 100}%` }} />
                   </div>
                 </li>
               ))}

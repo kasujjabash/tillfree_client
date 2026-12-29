@@ -77,6 +77,27 @@ export interface RoleDetail {
   role_id: UUID;
   member_count: number;
   groups: RolePermissionGroup[];
+  /** Live server: what the role may do, in words. Its permissions don't split into view/create/edit/delete. */
+  allowed?: { area: string; items: string[] }[];
+}
+
+/** One area of the role editor and everything a role can be allowed to do in it. */
+export interface RolePermissionArea {
+  key: string;
+  label: string;
+  permissions: {
+    code: string;
+    description: string;
+    sensitivity: "standard" | "sensitive" | "clinical";
+    /** You can only pass on what your own role has. */
+    grantable: boolean;
+  }[];
+}
+
+export interface RoleInput {
+  name: string;
+  description: string;
+  permissions: string[];
 }
 
 // ─── Settings ───────────────────────────────────────────────────────────────

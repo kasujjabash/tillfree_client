@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { FullPageLoader } from "@/components/feedback/full-page-loader";
 import { pill, SelectField, TextField } from "@/components/forms/soft-fields";
 import { brandTheme } from "@/components/layout/brand-theme";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -53,8 +54,10 @@ export function TeamStep() {
         invitations: ready.map(({ full_name, email, role_key }) => ({ full_name, email, role_key })),
       },
       {
-        onSuccess: ({ id, name, slug }) => {
-          complete({ organisation: { id, name, slug }, industry: draft.industry, branches: branches.length, modules: draft.modules, invitations: ready.length });
+        onSuccess: ({ id, name, slug, invitations_sent = ready.length }) => {
+          const missed = ready.length - invitations_sent;
+          if (missed > 0) toast.warning(`${missed} ${missed === 1 ? "invitation" : "invitations"} couldn't be sent`, { description: "Invite them again from Staff & Teams." });
+          complete({ organisation: { id, name, slug }, industry: draft.industry, branches: branches.length, modules: draft.modules, invitations: invitations_sent });
           router.push("/onboarding/ready");
         },
       },
@@ -74,6 +77,9 @@ export function TeamStep() {
     setEditing(null);
   }
 
+  // The answers are cleared once the workspace exists; don't show the emptied step on the way out.
+  if (create.isSuccess) return <FullPageLoader label="Opening your workspace" />;
+
   return (
     <StepShell
       step={6}
@@ -82,7 +88,7 @@ export function TeamStep() {
       back="/onboarding/modules"
       note="You can skip and invite later"
       action={create.isPending ? "Creating workspace" : ready.length ? `Send ${ready.length} ${ready.length === 1 ? "invitation" : "invitations"}` : "Skip for now"}
-      busy={create.isPending || create.isSuccess}
+      busy={create.isPending}
       onContinue={finish}
     >
       {create.isError && (
@@ -128,11 +134,11 @@ export function TeamStep() {
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-x-8 gap-y-3">
         <button type="button" className={pill("outline")} onClick={() => setEditing({ id: crypto.randomUUID(), full_name: "", email: "", role_key: "" })}>
-          <Plus className="size-[18px]" aria-hidden />
+          <Plus className="size-4" aria-hidden />
           Add person
         </button>
         <button type="button" className={pill("link", "link")} onClick={() => fileInput.current?.click()}>
-          <Upload className="size-[18px]" aria-hidden />
+          <Upload className="size-4" aria-hidden />
           Bulk invite (CSV)
         </button>
         <input

@@ -67,7 +67,7 @@ export function BranchesStep() {
         {branches.map((branch) => (
           <li key={branch.id} className="rounded-[20px] p-4 shadow-soft">
             <div className="flex items-center gap-2.5">
-              <Building2 className="size-[18px] shrink-0 text-secondary-foreground" aria-hidden />
+              <Building2 className="size-4 shrink-0 text-secondary-foreground" aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[14px] leading-[19px] font-medium">{branch.name}</p>
                 <p className="truncate text-[13px] leading-[18px] text-muted-foreground">{branch.address || "No address yet"}</p>
@@ -106,7 +106,7 @@ export function BranchesStep() {
           className={cn(pill("link", "link"), "mt-5 ml-4")}
           onClick={() => setEditing({ id: crypto.randomUUID(), name: "", address: "", is_main: false, departments: ["Administration"] })}
         >
-          <Plus className="size-[18px]" aria-hidden />
+          <Plus className="size-4" aria-hidden />
           Add branch
         </button>
       )}

@@ -5,15 +5,22 @@ import { AlarmClock, FileText, HandCoins, Receipt, Send } from "lucide-react";
 import { StatusBadge, type StatusTone } from "@/components/feedback/status-badge";
 import { SortableHeader } from "@/components/tables/data-table-controls";
 import { RecordsScreen } from "@/features/records/components/records-screen";
+import { forLive } from "@/features/records/for-live";
 import type { RecordScreenConfig } from "@/features/records/types";
+import { isMockMode } from "@/config/env";
+import type { FormatContext } from "@/lib/formatting";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/formatting";
 import type { Money } from "@/types/api";
+import { InvoiceActions, LiveInvoiceDetail } from "./live-invoice-detail";
+import { customerField, linesField } from "./pickers";
 import { count, LineItemsTable, PAYMENT_METHOD, TimelineList, type LineItem, type PaymentMethod, type RecordRef } from "./shared";
 
 export interface InvoicePayment {
   id: string;
   paid_at: string;
-  method: Exclude<PaymentMethod, "on_account">;
+  method: Exclude<PaymentMethod, "on_account"> | "mobile_money";
+  /** Missing means completed. */
+  status?: "pending" | "completed" | "failed";
   amount: Money;
   reference: string | null;
 }
@@ -23,29 +30,31 @@ export interface Invoice {
   number: string;
   customer: RecordRef;
   branch: RecordRef;
-  /** Calendar dates, "YYYY-MM-DD". */
-  issued_on: string;
-  due_on: string;
+  /** Calendar dates, "YYYY-MM-DD". Null while a draft, or without payment terms. */
+  issued_on: string | null;
+  due_on: string | null;
   items: LineItem[];
   subtotal: Money;
   vat: Money;
   total: Money;
   amount_paid: Money;
   balance: Money;
-  status: "draft" | "sent" | "partly_paid" | "paid" | "overdue" | "void";
+  status: "draft" | "sent" | "partly_paid" | "paid" | "overdue" | "void" | "refunded";
   days_overdue: number;
   payments: InvoicePayment[];
   notes: string | null;
+  void_reason?: string | null;
   created_by: string;
 }
 
 const STATUS: Record<Invoice["status"], { label: string; tone: StatusTone }> = {
   draft: { label: "Draft", tone: "neutral" },
-  sent: { label: "Sent", tone: "info" },
+  sent: { label: isMockMode ? "Sent" : "Issued", tone: "info" },
   partly_paid: { label: "Partly paid", tone: "warning" },
   paid: { label: "Paid", tone: "success" },
   overdue: { label: "Overdue", tone: "danger" },
   void: { label: "Void", tone: "neutral" },
+  refunded: { label: "Refunded", tone: "neutral" },
 };
 
 const TERMS = [
@@ -54,6 +63,8 @@ const TERMS = [
   { value: "14", label: "14 days" },
   { value: "30", label: "30 days" },
 ];
+
+const dateOr = (date: string | null, format: FormatContext) => (date ? formatDate(date, format) : "—");
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -77,16 +88,15 @@ const config: RecordScreenConfig<Invoice> = {
     ],
   },
   stats: [
-    { key: "outstanding", label: "Waiting to be paid", icon: HandCoins, tint: "amber", detail: (s) => `${count(s.open_count, "open invoice")}` },
+    { key: "outstanding", label: "Waiting to be paid", icon: HandCoins, detail: (s) => `${count(s.open_count, "open invoice")}` },
     {
       key: "overdue",
       label: "Overdue",
       icon: AlarmClock,
-      tint: "red",
       detail: (s) => (Number(s.overdue_count ?? 0) > 0 ? <span className="text-destructive">{`${count(s.overdue_count, "invoice")} past the due date`}</span> : "Nothing overdue"),
     },
-    { key: "paid_this_month", label: "Paid this month", icon: Receipt, tint: "green", detail: () => "Received since the 1st" },
-    { key: "invoiced_this_month", label: "Invoiced this month", icon: Send, tint: "blue", detail: (s) => `${count(s.issued_this_month, "invoice")} · ${count(s.drafts, "draft")}` },
+    { key: "paid_this_month", label: "Paid this month", icon: Receipt, detail: () => "Received since the 1st" },
+    { key: "invoiced_this_month", label: "Invoiced this month", icon: Send, detail: (s) => `${count(s.issued_this_month, "invoice")} · ${count(s.drafts, "draft")}` },
   ],
   columns: (ctx) => [
     {
@@ -107,7 +117,7 @@ const config: RecordScreenConfig<Invoice> = {
       id: "issued_on",
       meta: { label: "Issued" },
       header: ({ column }) => <SortableHeader column={column} title="Issued" />,
-      cell: ({ row }) => <span className="whitespace-nowrap text-muted-foreground">{formatDate(row.original.issued_on, ctx.format)}</span>,
+      cell: ({ row }) => <span className="whitespace-nowrap text-muted-foreground">{dateOr(row.original.issued_on, ctx.format)}</span>,
     },
     {
       id: "due_on",
@@ -117,7 +127,7 @@ const config: RecordScreenConfig<Invoice> = {
         const inv = row.original;
         return (
           <div className="whitespace-nowrap">
-            <p className={inv.status === "overdue" ? "text-destructive" : "text-muted-foreground"}>{formatDate(inv.due_on, ctx.format)}</p>
+            <p className={inv.status === "overdue" ? "text-destructive" : "text-muted-foreground"}>{dateOr(inv.due_on, ctx.format)}</p>
             {inv.status === "overdue" && <p className="text-meta text-destructive tabular-nums">{inv.days_overdue} days late</p>}
           </div>
         );
@@ -183,7 +193,7 @@ const config: RecordScreenConfig<Invoice> = {
       <>
         <StatusBadge tone={STATUS[i.status].tone}>{STATUS[i.status].label}</StatusBadge>
         <span className="text-meta text-muted-foreground">
-          {i.status === "overdue" ? `${i.days_overdue} days late · ` : ""}Due {formatDate(i.due_on, ctx.format)}
+          {i.status === "overdue" ? `${i.days_overdue} days late · ` : ""}Due {dateOr(i.due_on, ctx.format)}
         </span>
       </>
     ),
@@ -193,7 +203,7 @@ const config: RecordScreenConfig<Invoice> = {
         items: [
           { label: "Total", value: formatMoney(i.total, ctx.format) },
           { label: "Balance", value: formatMoney(i.balance, ctx.format) },
-          { label: "Issued", value: formatDate(i.issued_on, ctx.format) },
+          { label: "Issued", value: dateOr(i.issued_on, ctx.format) },
           { label: "Branch", value: i.branch.name },
         ],
       },
@@ -218,7 +228,7 @@ const config: RecordScreenConfig<Invoice> = {
             empty="No payments yet."
             rows={i.payments.map((p) => ({
               key: p.id,
-              title: PAYMENT_METHOD[p.method],
+              title: p.method === "mobile_money" ? "Mobile money" : PAYMENT_METHOD[p.method],
               meta: `${formatDateTime(p.paid_at, ctx.format)}${p.reference ? ` · ${p.reference}` : ""}`,
               value: formatMoney(p.amount, ctx.format),
             }))}
@@ -236,7 +246,7 @@ const config: RecordScreenConfig<Invoice> = {
       </div>
       <div className="mt-0.5 flex items-center justify-between gap-2">
         <p className="truncate text-meta text-muted-foreground tabular-nums">
-          {i.number} · Due {formatDate(i.due_on, ctx.format)}
+          {i.number} · Due {dateOr(i.due_on, ctx.format)}
         </p>
         <StatusBadge tone={STATUS[i.status].tone}>{STATUS[i.status].label}</StatusBadge>
       </div>
@@ -247,6 +257,58 @@ const config: RecordScreenConfig<Invoice> = {
   emptyDescription: "Create an invoice when a customer takes goods now and pays later.",
 };
 
+const screen = forLive(config, {
+  config: {
+    description: "What you have billed, what is paid and what is late. Counter sales are listed here too.",
+    searchable: false,
+    defaultColumnVisibility: { branch: false },
+    tabs: {
+      key: "status",
+      options: [
+        { value: null, label: "All invoices" },
+        { value: "issued", label: "Unpaid" },
+        { value: "partially_paid", label: "Partly paid" },
+        { value: "paid", label: "Paid" },
+        { value: "draft", label: "Drafts" },
+      ],
+    },
+    create: {
+      label: "New invoice",
+      permission: "business.invoice.create",
+      title: "New invoice",
+      description: "Bill a customer who pays later. Stock goes down when the invoice is issued.",
+      submitLabel: "Create invoice",
+      success: (i) => ((i as Invoice).status === "draft" ? "Draft saved" : `Invoice ${(i as Invoice).number} issued`),
+      warning: (i) => (i as { warning?: string | null }).warning,
+      fields: [
+        customerField({ required: true }),
+        linesField,
+        { name: "terms", label: "Payment terms", type: "select", required: true, defaultValue: "14", options: TERMS },
+        { name: "branch_id", label: "Branch", type: "select", required: true, options: "branches" },
+        {
+          name: "status",
+          label: "Save as",
+          type: "select",
+          required: true,
+          defaultValue: "sent",
+          wide: true,
+          options: [
+            { value: "sent", label: "Issued, with a number" },
+            { value: "draft", label: "Draft, to issue later" },
+          ],
+        },
+        { name: "notes", label: "Note to customer", type: "textarea", placeholder: "e.g. Delivered to the Nakawa store" },
+      ],
+    },
+    detail: config.detail && {
+      ...config.detail,
+      title: (i) => (i.status === "draft" ? "Draft invoice" : `Invoice ${i.number}`),
+      sections: (i, ctx) => [config.detail!.sections(i, ctx)[0], { title: "Items", items: () => <LiveInvoiceDetail id={i.id} /> }],
+      actions: (i, { close }) => <InvoiceActions id={i.id} onDone={close} />,
+    },
+  },
+});
+
 export function InvoicesScreen() {
-  return <RecordsScreen config={config} />;
+  return <RecordsScreen config={screen} />;
 }

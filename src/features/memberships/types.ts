@@ -43,4 +43,8 @@ export interface OrganisationRole {
   name: string;
   description: string;
   sensitivity: "standard" | "sensitive" | "clinical";
+  /** Made by the organisation, so it can be changed. Built-in roles can't. */
+  custom?: boolean;
+  /** Live server: its permission codes. */
+  permissions?: string[];
 }

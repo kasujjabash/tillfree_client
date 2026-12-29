@@ -25,6 +25,11 @@ export function useUpdateProfile() {
   });
 }
 
+/** Live server: sends a confirmation link to the new address. */
+export function useChangeEmail() {
+  return useMutation({ mutationFn: (input: { new_email: string; password: string }) => apiRequest<void>("/me/email/", { method: "POST", body: input }) });
+}
+
 export function useSecurity() {
   return useQuery({
     queryKey: accountKeys.security,
@@ -47,6 +52,17 @@ export function useSetTwoStep() {
     mutationFn: (input: { enabled: boolean; password?: string }) => apiRequest<SecurityOverview>("/me/mfa/", { method: "POST", body: input }),
     onSuccess: (data) => queryClient.setQueryData(accountKeys.security, data),
   });
+}
+
+/** Live server: two-step verification with an authenticator app. */
+export function useAuthenticator() {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: accountKeys.security });
+  return {
+    setup: useMutation({ mutationFn: () => apiRequest<{ secret: string; otpauth_uri: string }>("/me/mfa/setup/", { method: "POST" }) }),
+    confirm: useMutation({ mutationFn: (code: string) => apiRequest<{ recovery_codes: string[] }>("/me/mfa/confirm/", { method: "POST", body: { code } }), onSuccess: refresh }),
+    disable: useMutation({ mutationFn: (input: { password: string; code: string }) => apiRequest<void>("/me/mfa/disable/", { method: "POST", body: input }), onSuccess: refresh }),
+  };
 }
 
 export function useRevokeSession() {

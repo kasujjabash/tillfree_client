@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { FullPageLoader } from "@/components/feedback/full-page-loader";
 import { pill } from "@/components/forms/soft-fields";
 import { brandTheme } from "@/components/layout/brand-theme";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,7 +21,7 @@ export function ReadyScreen() {
   useEffect(() => {
     if (!completed) router.replace("/select-organisation");
   }, [completed, router]);
-  if (!completed) return null;
+  if (!completed) return <FullPageLoader label="Opening your workspace" />;
 
   const { organisation, industry, branches, modules, invitations } = completed;
   const summary = [
@@ -62,7 +63,7 @@ export function ReadyScreen() {
         </ul>
       </section>
       <Link href={`/${organisation.slug}/overview`} className={cn(pill(), "mt-5")}>
-        <ChevronRight className="size-[18px]" aria-hidden />
+        <ChevronRight className="size-4" aria-hidden />
         Go to dashboard
       </Link>
     </main>

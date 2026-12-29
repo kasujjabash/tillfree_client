@@ -39,6 +39,7 @@ export function useCreateRecord<T>(endpoint: string) {
   return useMutation({
     mutationFn: ({ input, idempotencyKey }: { input: Record<string, unknown>; idempotencyKey: string }) =>
       apiRequest<T>(endpoint, { method: "POST", organisationId: organisation.id, body: input, idempotencyKey }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.org(organisation.id).records.endpoint(endpoint) }),
+    // Every list, not just this one: a sale also changes stock, invoices and figures.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.org(organisation.id).records.all }),
   });
 }

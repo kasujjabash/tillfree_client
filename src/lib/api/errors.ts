@@ -55,6 +55,12 @@ export function describeError(error: unknown): string {
   if (!isApiError(error)) return "Something went wrong. Please try again.";
   if (error.isNetworkError) return "We couldn't reach the server. Check your connection and try again.";
   switch (error.code) {
+    case "not_available":
+      return error.detail ?? "This part of Tillfree isn't connected to the server yet.";
+    case "mfa_required":
+      return "Patient information needs two-step verification. Turn it on under Sign-in & security, then sign in again.";
+    case "email_code_required":
+      return "We need to check it's you on this device. Open the Patients page to get a code, then try again.";
     case "permission_denied":
       return "You don't have permission to do this.";
     case "module_not_enabled":
@@ -70,6 +76,7 @@ export function describeError(error: unknown): string {
     case "server_error":
       return "Something went wrong on our side. Please try again.";
     default:
-      return error.detail || error.message;
+      // The title of a refused form is general ("breaks a business rule"); its messages say what to do.
+      return error.detail || error.fieldErrors.map((e) => e.message).join(" ") || error.message;
   }
 }

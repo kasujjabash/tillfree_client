@@ -1,5 +1,6 @@
 "use client";
 
+import { IconChip } from "@/components/data-display/icon-chip";
 import { AlertTriangle, Calculator, FileCheck2, HeartPulse, Mail, MessageSquare, ShieldPlus, Smartphone, type LucideIcon, Plug } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -36,17 +37,17 @@ const STATUS: Record<Integration["status"], { label: string; tone: StatusTone }>
   needs_attention: { label: "Needs attention", tone: "warning" },
 };
 
-const LOOK: Record<string, { icon: LucideIcon; className: string; accountLabel: string; placeholder: string }> = {
-  mtn_momo: { icon: Smartphone, className: "bg-brand-yellow-subtle text-foreground", accountLabel: "Merchant code", placeholder: "e.g. 482117" },
-  airtel_money: { icon: Smartphone, className: "bg-destructive-subtle text-destructive", accountLabel: "Merchant code", placeholder: "e.g. 770451" },
-  efris: { icon: FileCheck2, className: "bg-primary-subtle text-primary", accountLabel: "TIN", placeholder: "10 digits" },
-  smtp: { icon: Mail, className: "bg-medical-subtle text-medical", accountLabel: "From address", placeholder: "e.g. hello@yourbusiness.ug" },
-  sms: { icon: MessageSquare, className: "bg-violet-subtle text-violet", accountLabel: "Sender ID", placeholder: "Up to 11 letters" },
-  accounting: { icon: Calculator, className: "bg-success-subtle text-success", accountLabel: "Account or company ID", placeholder: "From your accounting software" },
-  dhis2: { icon: HeartPulse, className: "bg-success-subtle text-success", accountLabel: "Facility code", placeholder: "e.g. UG-KLA-0412" },
-  insurers: { icon: ShieldPlus, className: "bg-primary-subtle text-primary", accountLabel: "Provider number", placeholder: "Issued by the insurer" },
+const LOOK: Record<string, { icon: LucideIcon; accountLabel: string; placeholder: string }> = {
+  mtn_momo: { icon: Smartphone, accountLabel: "Merchant code", placeholder: "e.g. 482117" },
+  airtel_money: { icon: Smartphone, accountLabel: "Merchant code", placeholder: "e.g. 770451" },
+  efris: { icon: FileCheck2, accountLabel: "TIN", placeholder: "10 digits" },
+  smtp: { icon: Mail, accountLabel: "From address", placeholder: "e.g. hello@yourbusiness.ug" },
+  sms: { icon: MessageSquare, accountLabel: "Sender ID", placeholder: "Up to 11 letters" },
+  accounting: { icon: Calculator, accountLabel: "Account or company ID", placeholder: "From your accounting software" },
+  dhis2: { icon: HeartPulse, accountLabel: "Facility code", placeholder: "e.g. UG-KLA-0412" },
+  insurers: { icon: ShieldPlus, accountLabel: "Provider number", placeholder: "Issued by the insurer" },
 };
-const FALLBACK = { icon: Plug, className: "bg-muted text-muted-foreground", accountLabel: "Account", placeholder: "" };
+const FALLBACK = { icon: Plug, accountLabel: "Account", placeholder: "" };
 
 export function IntegrationsScreen() {
   const { can, format } = useWorkspace();
@@ -80,13 +81,10 @@ export function IntegrationsScreen() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {list.data.map((i) => {
             const look = LOOK[i.key] ?? FALLBACK;
-            const Icon = look.icon;
             return (
               <Panel key={i.key} className="p-5" aria-labelledby={`int-${i.key}`}>
                 <div className="flex items-start justify-between gap-3">
-                  <span className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${look.className}`} aria-hidden>
-                    <Icon className="size-[18px]" />
-                  </span>
+                  <IconChip icon={look.icon} size="md" />
                   <StatusBadge tone={STATUS[i.status].tone}>{STATUS[i.status].label}</StatusBadge>
                 </div>
                 <h2 id={`int-${i.key}`} className="mt-3 text-[15px] leading-6 font-semibold">

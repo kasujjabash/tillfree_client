@@ -3,16 +3,18 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, LinkIcon } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
+import { FullPageLoader } from "@/components/feedback/full-page-loader";
 import { Spinner } from "@/components/feedback/spinner";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import { describeError, isApiError } from "@/lib/api/errors";
 import { confirmPasswordReset } from "../api";
+import { useLinkToken } from "../link-token";
 import { AuthPanel, FormAlert } from "./auth-panel";
 import { NewPasswordFields, newPasswordSchema } from "./new-password-fields";
 
@@ -25,14 +27,15 @@ const back = (
   </Link>
 );
 
-/** Landing page for the emailed reset link: /reset-password?token=… */
+/** Landing page for the emailed reset link: /reset-password#token=… */
 export function ResetPasswordForm() {
-  const token = useSearchParams().get("token");
+  const token = useLinkToken();
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
   const [linkInvalid, setLinkInvalid] = useState(false);
   const form = useForm<Values>({ resolver: zodResolver(newPasswordSchema), defaultValues: { password: "", confirm: "" } });
 
+  if (token === null) return <FullPageLoader label="Loading" />;
   if (!token || linkInvalid) {
     return (
       <AuthPanel title="This link has expired" footer={back}>
@@ -55,7 +58,7 @@ export function ResetPasswordForm() {
       await confirmPasswordReset({ token: token!, new_password: values.password });
       router.replace("/sign-in?reason=password_reset");
     } catch (error) {
-      if (isApiError(error) && error.code === "token_invalid") return setLinkInvalid(true);
+      if (isApiError(error) && ["token_invalid", "invalid_token"].includes(error.code)) return setLinkInvalid(true);
       const fe = isApiError(error) ? error.fieldErrors.find((f) => f.field === "new_password") : undefined;
       if (fe) form.setError("password", { message: fe.message });
       else setFormError(describeError(error));

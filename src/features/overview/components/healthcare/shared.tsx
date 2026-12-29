@@ -74,11 +74,6 @@ export function CardMenu({
   );
 }
 
-/** Diagonal stripes, used for progress and chart bars. */
-export const stripes = (color: string, base: string) => ({
-  backgroundImage: `repeating-linear-gradient(135deg, ${color} 0 4px, ${base} 4px 6.5px)`,
-});
-
 /** "↑ 4.2%". The arrow is read out as a word. */
 export function ChangeText({ value, unit = "%" }: { value: number; unit?: string }) {
   return (

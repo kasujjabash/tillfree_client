@@ -43,6 +43,8 @@ export interface DataTableProps<T> {
   onColumnVisibilityChange?: OnChangeFn<VisibilityState>;
   /** Enables the checkbox column. */
   enableSelection?: boolean;
+  /** Tighter cells, for a table with many columns. */
+  dense?: boolean;
   /** Rendered in place of the toolbar while rows are selected. */
   bulkActions?: (rows: T[], clear: () => void) => React.ReactNode;
   /** Receives the table instance so controls like column visibility can bind to it. */
@@ -72,6 +74,7 @@ export function DataTable<T>({
   columnVisibility,
   onColumnVisibilityChange,
   enableSelection,
+  dense,
   bulkActions,
   toolbar,
   pagination,
@@ -153,7 +156,7 @@ export function DataTable<T>({
                   return (
                     <TableHead
                       key={header.id}
-                      className="h-10 px-3 text-meta font-semibold text-secondary-foreground first:pl-5 last:pr-5"
+                      className={cn("h-11 px-3 text-[11px] font-semibold tracking-[0.04em] text-secondary-foreground uppercase first:pl-5 last:pr-5 [&_button]:uppercase", dense && "px-1.5 last:pr-3")}
                       style={{ width: header.column.columnDef.size === 150 ? undefined : header.column.columnDef.size }}
                       aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
                     >
@@ -205,7 +208,7 @@ export function DataTable<T>({
                   }
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className="h-13 px-3 py-1.5 first:pl-5 last:pr-5">
+                    <TableCell key={cell.id} className={cn("h-13 px-3 py-1.5 first:pl-5 last:pr-5", dense && "px-1.5 text-[13px] last:pr-3")}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   ))}

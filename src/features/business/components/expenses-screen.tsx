@@ -168,10 +168,10 @@ const config: RecordScreenConfig<Expense> = {
     ],
   },
   stats: [
-    { key: "month_total", label: "Spent this month", icon: Wallet, tint: "blue", detail: (s) => `${count(s.month_count, "expense")} since the 1st` },
-    { key: "pending_total", label: "Waiting for approval", icon: ClockAlert, tint: "yellow", detail: (s) => count(s.pending_count, "expense") },
-    { key: "daily_average", label: "Daily average", icon: CalendarDays, tint: "violet", detail: () => "Last 30 days" },
-    { key: "no_receipt", label: "Missing receipts", icon: Receipt, tint: "red", detail: () => "Needed for tax records" },
+    { key: "month_total", label: "Spent this month", icon: Wallet, detail: (s) => `${count(s.month_count, "expense")} since the 1st` },
+    { key: "pending_total", label: "Waiting for approval", icon: ClockAlert, detail: (s) => count(s.pending_count, "expense") },
+    { key: "daily_average", label: "Daily average", icon: CalendarDays, detail: () => "Last 30 days" },
+    { key: "no_receipt", label: "Missing receipts", icon: Receipt, detail: () => "Needed for tax records" },
   ],
   insights: (summary, ctx) => <ExpenseInsights summary={summary} ctx={ctx} />,
   columns: (ctx) => [

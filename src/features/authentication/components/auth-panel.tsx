@@ -1,3 +1,4 @@
+import { MessageIcon, type MessageTone } from "@/components/feedback/message-tones";
 import { cn } from "@/lib/utils";
 
 export function AuthPanel({
@@ -25,27 +26,22 @@ export function AuthPanel({
   );
 }
 
-export function FormAlert({
-  tone = "danger",
-  children,
-  className,
-}: {
-  tone?: "danger" | "info" | "warning";
-  children: React.ReactNode;
-  className?: string;
-}) {
+const BOX: Record<MessageTone, string> = {
+  success: "border-success-solid/25 bg-success-subtle",
+  danger: "border-destructive-solid/25 bg-destructive-subtle",
+  warning: "border-warning-solid/30 bg-warning-subtle",
+  info: "border-primary/20 bg-primary-subtle",
+};
+
+/** A message about a whole form: an icon, then what happened and what to do. */
+export function FormAlert({ tone = "danger", children, className }: { tone?: MessageTone; children: React.ReactNode; className?: string }) {
   return (
     <div
       role={tone === "danger" ? "alert" : "status"}
-      className={cn(
-        "rounded-lg border px-3 py-2.5 text-body",
-        tone === "danger" && "border-destructive/20 bg-destructive-subtle text-destructive",
-        tone === "info" && "border-primary/15 bg-primary-subtle text-foreground",
-        tone === "warning" && "border-warning/25 bg-warning-subtle text-foreground",
-        className,
-      )}
+      className={cn("flex animate-in items-start gap-3 rounded-2xl border p-3 text-left text-[13.5px] leading-5 text-foreground duration-300 fade-in-0 slide-in-from-top-1", BOX[tone], className)}
     >
-      {children}
+      <MessageIcon tone={tone} />
+      <div className="min-w-0 flex-1 py-1.5 break-words">{children}</div>
     </div>
   );
 }

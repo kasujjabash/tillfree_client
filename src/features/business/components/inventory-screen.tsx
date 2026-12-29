@@ -5,13 +5,17 @@ import { AlertTriangle, Boxes, PackageCheck, PackageX, Warehouse } from "lucide-
 import { StatusBadge, type StatusTone } from "@/components/feedback/status-badge";
 import { SortableHeader } from "@/components/tables/data-table-controls";
 import { RecordsScreen } from "@/features/records/components/records-screen";
+import { forLive } from "@/features/records/for-live";
 import type { RecordScreenConfig } from "@/features/records/types";
+import { useWorkspace } from "@/features/workspace/workspace-provider";
 import { formatDate, formatDateTime, formatMoney, formatNumber, formatRelative } from "@/lib/formatting";
 import type { Money } from "@/types/api";
+import { LiveStockDetail, StockActions } from "./live-stock-detail";
+import { stockedProductField } from "./pickers";
 import { PRODUCT_CATEGORY, type ProductCategory } from "./products-screen";
 import { count, TimelineList, unitLabel, type RecordRef } from "./shared";
 
-export type MovementKind = "sale" | "receipt" | "adjustment" | "transfer_in" | "transfer_out" | "damaged" | "expired";
+export type MovementKind = "sale" | "return" | "receipt" | "adjustment" | "transfer_in" | "transfer_out" | "damaged" | "expired";
 
 export interface StockMovement {
   id: string;
@@ -21,6 +25,21 @@ export interface StockMovement {
   at: string;
   reference: string | null;
   by: string;
+}
+
+/** One delivery of a product, with its own expiry date. */
+export interface StockBatch {
+  id: string;
+  number: string | null;
+  branch: string;
+  expires_on: string | null;
+  received_at: string;
+  remaining: number;
+}
+
+export interface StockDetail {
+  batches: StockBatch[];
+  movements: StockMovement[];
 }
 
 export interface StockItem {
@@ -52,6 +71,7 @@ const STATUS: Record<StockItem["status"], { label: string; tone: StatusTone }> =
 
 export const MOVEMENT: Record<MovementKind, string> = {
   sale: "Sold",
+  return: "Returned by customer",
   receipt: "Received",
   adjustment: "Count correction",
   transfer_in: "Transfer in",
@@ -95,10 +115,10 @@ const config: RecordScreenConfig<StockItem> = {
     ],
   },
   stats: [
-    { key: "stock_value", label: "Stock value", icon: Warehouse, tint: "blue", detail: (s) => `${count(s.lines, "stock line")}, at cost` },
-    { key: "low", label: "Running low", icon: AlertTriangle, tint: "yellow", detail: () => "At or below the reorder level" },
-    { key: "out", label: "Out of stock", icon: PackageX, tint: "red", detail: () => "Cannot be sold until restocked" },
-    { key: "expiring", label: "Expiring in 30 days", icon: PackageCheck, tint: "amber", detail: () => "Sell these first" },
+    { key: "stock_value", label: "Stock value", icon: Warehouse, detail: (s) => `${count(s.lines, "stock line")}, at cost` },
+    { key: "low", label: "Running low", icon: AlertTriangle, detail: () => "At or below the reorder level" },
+    { key: "out", label: "Out of stock", icon: PackageX, detail: () => "Cannot be sold until restocked" },
+    { key: "expiring", label: "Expiring in 30 days", icon: PackageCheck, detail: () => "Sell these first" },
   ],
   columns: (ctx) => [
     {
@@ -222,6 +242,78 @@ const config: RecordScreenConfig<StockItem> = {
   emptyDescription: "Stock appears here when you receive a purchase order or record an adjustment.",
 };
 
+/** Costs and stock value are shown only to members who may see them. */
+const liveScreen = (costs: boolean) =>
+  forLive(config, {
+    without: { columns: ["reserved", "last_movement_at", ...(costs ? [] : ["stock_value"])] },
+    config: {
+      description: "Stock on hand, what is running low and what expires soon.",
+      searchPlaceholder: "Search by product, SKU or barcode",
+      sortFields: { product: "product_name", on_hand: "on_hand", stock_value: "stock_value", expires_on: "expires_on" },
+      defaultSorting: config.defaultSorting,
+      defaultColumnVisibility: {},
+      tabs: config.tabs,
+      filters: Array.isArray(config.filters) ? config.filters.filter((f) => f.key === "status") : undefined,
+      stats: config.stats
+        ?.filter((s) => costs || s.key !== "stock_value")
+        .map((s) => (s.key === "expiring" ? { ...s, detail: () => "Or already expired" } : s)),
+      create: {
+        label: "Receive stock",
+        permission: "inventory.stock.receive",
+        title: "Receive stock",
+        description: "Adds a delivery to a branch. To correct or write off stock, open the product.",
+        submitLabel: "Add to stock",
+        success: () => "Stock added",
+        fields: [
+          stockedProductField,
+          { name: "quantity", label: "Quantity received", type: "number", required: true, min: 0.001, max: 1_000_000, placeholder: "e.g. 20" },
+          { name: "unit_cost", label: "Cost per unit", type: "money", required: true, min: 0 },
+          { name: "branch_id", label: "Branch", type: "select", required: true, options: "branches" },
+          { name: "expiry_date", label: "Expiry date", type: "date" },
+          { name: "batch_number", label: "Batch number", type: "text", placeholder: "Printed on the pack", wide: true },
+        ],
+      },
+      detail: {
+        title: (s) => s.product_name,
+        subtitle: (s) => [s.sku, s.branch.name].filter(Boolean).join(" · "),
+        status: (s) => <StatusBadge tone={STATUS[s.status].tone}>{STATUS[s.status].label}</StatusBadge>,
+        sections: (s, ctx) => [
+          {
+            title: "Stock",
+            items: [
+              { label: "On hand", value: `${formatNumber(s.on_hand, ctx.format)} ${unitLabel(s.on_hand, s.unit)}` },
+              { label: "Reorder at", value: s.reorder_level > 0 ? formatNumber(s.reorder_level, ctx.format) : "Not set" },
+              ...(costs
+                ? [
+                    { label: "Average cost", value: s.on_hand > 0 ? formatMoney(s.unit_cost, ctx.format) : "—" },
+                    { label: "Value at cost", value: formatMoney(s.stock_value, ctx.format) },
+                  ]
+                : []),
+            ],
+          },
+          { title: "Batches", items: () => <LiveStockDetail item={s} /> },
+        ],
+        actions: (s, { close }) => <StockActions item={s} onDone={close} />,
+      },
+      renderMobileRow: (s, ctx) => (
+        <div className="px-3 py-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="truncate font-medium">{s.product_name}</p>
+            <StatusBadge tone={STATUS[s.status].tone}>{STATUS[s.status].label}</StatusBadge>
+          </div>
+          <p className="mt-0.5 truncate text-meta text-muted-foreground tabular-nums">
+            {s.branch.name} · {formatNumber(s.on_hand, ctx.format)} {unitLabel(s.on_hand, s.unit)}
+          </p>
+        </div>
+      ),
+      emptyDescription: "Add your products first, then receive stock for them here.",
+    },
+  });
+
+const withCosts = liveScreen(true);
+const withoutCosts = liveScreen(false);
+
 export function InventoryScreen() {
-  return <RecordsScreen config={config} />;
+  const { can } = useWorkspace();
+  return <RecordsScreen config={can("inventory.cost.view") ? withCosts : withoutCosts} />;
 }

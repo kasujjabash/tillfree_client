@@ -8,15 +8,42 @@ export interface Credentials {
   remember_me?: boolean;
 }
 
+/**
+ * The session, a token to finish with the code from the authenticator app, or,
+ * for a temporary password, the invitation to accept by choosing a password.
+ */
+export interface LoginResult {
+  access?: string;
+  mfa_token?: string;
+  invitation_token?: string;
+}
+
 export function login(input: Credentials) {
-  return apiRequest<{ access: string }>("/auth/login/", { method: "POST", body: input, skipAuthRetry: true });
+  return apiRequest<LoginResult>("/auth/login/", { method: "POST", body: input, skipAuthRetry: true });
+}
+
+/** `code` is the six digits from the authenticator app, or a recovery code. */
+export function verifyTwoStep(input: { mfa_token: string; code: string }) {
+  return apiRequest<LoginResult>("/auth/mfa/verify/", { method: "POST", body: input, skipAuthRetry: true });
+}
+
+export function verifyEmail(token: string) {
+  return apiRequest<void>("/auth/verify-email/", { method: "POST", body: { token }, skipAuthRetry: true });
+}
+
+/** Confirms a changed address, from the link sent to the new one. */
+export function confirmEmailChange(token: string) {
+  return apiRequest<void>("/auth/email/confirm/", { method: "POST", body: { token }, skipAuthRetry: true });
+}
+
+export function resendVerification(email: string) {
+  return apiRequest<void>("/auth/verify-email/resend/", { method: "POST", body: { email }, skipAuthRetry: true });
 }
 
 export interface RegisterInput {
   email: string;
   password: string;
   full_name: string;
-  /** PROPOSED: not accepted by the server yet. */
   phone_e164: string;
 }
 
@@ -50,6 +77,8 @@ export function confirmPasswordReset(input: { token: string; new_password: strin
 
 export interface InvitationPreview {
   email: string;
+  /** As typed by the person who invited them. */
+  full_name?: string;
   organisation_name: string;
   role_name: string;
   invited_by: string;
@@ -62,7 +91,12 @@ export function getInvitation(token: string, signal?: AbortSignal) {
   return apiRequest<InvitationPreview>("/invitations/preview/", { query: { token }, signal, skipAuthRetry: true });
 }
 
-/** POST /invitations/accept/ — creates the account and activates the membership. */
+/** Creates the account and activates the membership. The live server also signs the person in. */
 export function acceptInvitation(input: { token: string; full_name: string; password: string }) {
-  return apiRequest<void>("/invitations/accept/", { method: "POST", body: input, skipAuthRetry: true });
+  return apiRequest<LoginResult | undefined>("/invitations/accept/", { method: "POST", body: input, skipAuthRetry: true });
+}
+
+/** For someone who already has an account and is signed in. */
+export function joinOrganisation(token: string) {
+  return apiRequest<{ slug: string }>("/invitations/join/", { method: "POST", body: { token } });
 }

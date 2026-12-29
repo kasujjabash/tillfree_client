@@ -94,7 +94,7 @@ export function registerMock(input: { email: string; password: string; full_name
     phone_e164: input.phone_e164,
     locale: "en-GB",
     timezone: null,
-    email_verified_at: new Date().toISOString(),
+    email_verified: true,
   });
   passwords.set(input.email, input.password);
   persist();

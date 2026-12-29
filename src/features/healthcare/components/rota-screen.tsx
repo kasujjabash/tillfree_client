@@ -60,10 +60,10 @@ const config: RecordScreenConfig<Shift> = {
     ],
   },
   stats: [
-    { key: "on_duty", label: "On duty now", icon: UserCheck, tint: "blue", detail: (s) => `${s.shifts_today ?? 0} shifts today` },
-    { key: "open", label: "Shifts not filled", icon: CalendarDays, tint: "amber", detail: () => "Next 2 weeks, nobody assigned" },
-    { key: "staff", label: "Staff on the rota", icon: Users, tint: "sky", detail: () => "Across all departments" },
-    { key: "absences_7d", label: "Absences", icon: UserX, tint: "red", detail: () => "Missed shifts, last 7 days" },
+    { key: "on_duty", label: "On duty now", icon: UserCheck, detail: (s) => `${s.shifts_today ?? 0} shifts today` },
+    { key: "open", label: "Shifts not filled", icon: CalendarDays, detail: () => "Next 2 weeks, nobody assigned" },
+    { key: "staff", label: "Staff on the rota", icon: Users, detail: () => "Across all departments" },
+    { key: "absences_7d", label: "Absences", icon: UserX, detail: () => "Missed shifts, last 7 days" },
   ],
   columns: (ctx) => [
     {

@@ -3,15 +3,17 @@
 import { Check, Eye, EyeOff } from "lucide-react";
 import { useId, useState } from "react";
 
+import { ErrorText } from "@/components/feedback/error-text";
 import { brandTheme } from "@/components/layout/brand-theme";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
-/** Filled, borderless fields used on the sign-in and onboarding screens. */
+/** Filled, borderless fields used on the sign-in, onboarding and patient screens. */
 
-const CONTROL =
-  "h-12 w-full rounded-lg border border-transparent bg-muted px-4 text-[15px] md:text-[15px] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 aria-invalid:border-destructive aria-invalid:bg-destructive-subtle aria-invalid:ring-0";
+export const SOFT_CONTROL =
+  "h-12 w-full rounded-lg border border-transparent bg-muted px-4 text-[15px] md:text-[15px] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 aria-invalid:border-destructive/50 aria-invalid:bg-destructive-subtle aria-invalid:ring-0 focus-visible:aria-invalid:border-destructive focus-visible:aria-invalid:ring-2 focus-visible:aria-invalid:ring-destructive/15";
 
 interface FieldProps {
   label: string;
@@ -21,7 +23,7 @@ interface FieldProps {
   className?: string;
 }
 
-function FieldFrame({ id, label, required, error, hint, className, children }: FieldProps & { id: string; children: React.ReactNode }) {
+export function FieldFrame({ id, label, required, error, hint, className, children }: FieldProps & { id: string; children: React.ReactNode }) {
   return (
     <div className={cn("min-w-0", className)}>
       <label htmlFor={id} className="mb-2 block text-[14px] leading-[18px] font-medium">
@@ -29,10 +31,16 @@ function FieldFrame({ id, label, required, error, hint, className, children }: F
         {required && <span aria-hidden> *</span>}
       </label>
       {children}
-      {(error || hint) && (
-        <p id={`${id}-note`} role={error ? "alert" : undefined} className={cn("mt-2 text-[12.5px] leading-[15px]", error ? "text-destructive" : "text-muted-foreground")}>
-          {error ?? hint}
-        </p>
+      {error ? (
+        <ErrorText id={`${id}-note`} className="mt-2">
+          {error}
+        </ErrorText>
+      ) : (
+        hint && (
+          <p id={`${id}-note`} className="mt-2 text-[12.5px] leading-[15px] text-muted-foreground">
+            {hint}
+          </p>
+        )
       )}
     </div>
   );
@@ -63,7 +71,7 @@ export function TextField({ label, required, error, hint, className, prefix, pre
           aria-required={required}
           aria-invalid={Boolean(error)}
           aria-describedby={error || hint ? `${id}-note` : undefined}
-          className={cn(CONTROL, prefix && prefixWidth, (isPassword || valid) && "pr-12 text-ellipsis")}
+          className={cn(SOFT_CONTROL, prefix && prefixWidth, (isPassword || valid) && "pr-12 text-ellipsis")}
         />
         {isPassword && (
           <button
@@ -73,11 +81,21 @@ export function TextField({ label, required, error, hint, className, prefix, pre
             aria-pressed={show}
             className="absolute inset-y-0 right-2 my-auto flex size-9 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
           >
-            {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+            {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
           </button>
         )}
-        {valid && !isPassword && <Check className="pointer-events-none absolute inset-y-0 right-4 my-auto size-[18px] text-success" aria-hidden />}
+        {valid && !isPassword && <Check className="pointer-events-none absolute inset-y-0 right-4 my-auto size-4 text-success" aria-hidden />}
       </div>
+    </FieldFrame>
+  );
+}
+
+export function TextAreaField({ label, required, error, hint, className, ...props }: FieldProps & Omit<React.ComponentProps<"textarea">, "className">) {
+  const autoId = useId();
+  const id = props.id ?? autoId;
+  return (
+    <FieldFrame {...{ id, label, required, error, hint, className }}>
+      <Textarea {...props} id={id} aria-required={required} aria-invalid={Boolean(error)} aria-describedby={error || hint ? `${id}-note` : undefined} className={cn(SOFT_CONTROL, "h-auto min-h-12 py-3")} />
     </FieldFrame>
   );
 }
@@ -107,7 +125,7 @@ export function SelectField({
           aria-required={required}
           aria-invalid={Boolean(error)}
           aria-describedby={error || hint ? `${id}-note` : undefined}
-          className={cn(CONTROL, "data-[size=default]:h-12")}
+          className={cn(SOFT_CONTROL, "data-[size=default]:h-12")}
         >
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>

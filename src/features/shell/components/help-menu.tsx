@@ -21,7 +21,7 @@ export function HelpMenu({ children, side, align = "end" }: { children?: React.R
       <DropdownMenuTrigger asChild>
         {children ?? (
           <Button variant="ghost" className="size-10 bg-surface p-0 text-secondary-foreground shadow-card" aria-label="Help and support">
-            <CircleHelp className="size-[18px]" aria-hidden />
+            <CircleHelp className="size-5" aria-hidden />
           </Button>
         )}
       </DropdownMenuTrigger>

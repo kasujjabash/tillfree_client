@@ -18,7 +18,10 @@ type QueryValue = string | number | boolean | null | undefined;
 export interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   query?: Record<string, QueryValue | QueryValue[]>;
+  /** JSON, or FormData to send a file. */
   body?: unknown;
+  /** The answer is a file, returned as a Blob. */
+  file?: boolean;
   /** Required for tenant endpoints. There is deliberately no default organisation. */
   organisationId?: string;
   signal?: AbortSignal;
@@ -85,14 +88,21 @@ async function toApiError(response: Response, requestId: string): Promise<ApiErr
   );
 }
 
+/** Live mode goes through src/live, which speaks the server's own paths and shapes. */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", query, body, organisationId, signal, idempotencyKey, skipAuthRetry } = options;
+  if (isMockMode) return rawRequest<T>(path, options);
+  const { liveRequest } = await import("@/live");
+  return liveRequest<T>(path, options, rawRequest);
+}
+
+async function rawRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { method = "GET", query, body, file, organisationId, signal, idempotencyKey, skipAuthRetry } = options;
   const transport = await getTransport();
   const requestId = newRequestId();
 
   const send = () => {
     const headers: Record<string, string> = {
-      Accept: "application/json",
+      Accept: file ? "*/*" : "application/json",
       "X-Request-ID": requestId,
     };
     if (typeof document !== "undefined" && document.documentElement.lang) {
@@ -102,12 +112,14 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     if (token) headers.Authorization = `Bearer ${token}`;
     if (organisationId) headers["X-Organisation-ID"] = organisationId;
     if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    // The browser writes the type of a form itself, with its boundary.
+    const isForm = body instanceof FormData;
+    if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
 
     return transport(buildUrl(path, query), {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       signal,
       // Only auth endpoints need the refresh cookie; it is path-scoped server-side anyway.
       credentials: path.startsWith("/auth/") ? "include" : "same-origin",
@@ -138,8 +150,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   if (!response.ok) throw await toApiError(response, requestId);
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  if (file) return (await response.blob()) as T;
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 registerRefreshHandler(async () => {

@@ -13,6 +13,8 @@ const djangoOrigin = process.env.DJANGO_API_ORIGIN;
 const nextConfig: NextConfig = {
   devIndicators: false,
   poweredByHeader: false,
+  // Django's addresses end in "/". Without this Next redirects them to the slashless form, which Django rejects.
+  skipTrailingSlashRedirect: true,
   turbopack: {
     rules: {
       "*.css": {
@@ -25,7 +27,11 @@ const nextConfig: NextConfig = {
   // (HttpOnly, SameSite=Strict, path /api/v1/auth/) works without CORS.
   async rewrites() {
     if (!djangoOrigin) return [];
-    return [{ source: "/api/v1/:path*", destination: `${djangoOrigin}/api/v1/:path*` }];
+    return [{ source: "/api/v1/:path*", destination: `${djangoOrigin}/api/v1/:path*/` }];
+  },
+  async redirects() {
+    // The server's emails link here; the page itself lives at /forgot-password.
+    return [{ source: "/auth/forgot-password", destination: "/forgot-password", permanent: false }];
   },
   async headers() {
     return [

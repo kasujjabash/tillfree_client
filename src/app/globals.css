@@ -56,11 +56,14 @@
 
   /* Status */
   --success: #15803d;
-  --success-subtle: #edf8f0;
+  --success-subtle: #e9f8ee;
+  --success-solid: #16a34a;
   --warning: #b45309;
-  --warning-subtle: #fef6e7;
-  --destructive: #b91c1c;
-  --destructive-subtle: #fdeeee;
+  --warning-subtle: #fff5dd;
+  --warning-solid: #d97706;
+  --destructive: #d0202e;
+  --destructive-subtle: #fdecee;
+  --destructive-solid: #dc2626;
   --info: #0369a1;
   --info-subtle: #f0f9ff;
 
@@ -122,10 +125,13 @@
   --ring: oklch(0.68 0.14 262);
   --success: oklch(0.72 0.13 155);
   --success-subtle: oklch(0.3 0.05 158);
+  --success-solid: #16a34a;
   --warning: oklch(0.78 0.13 75);
   --warning-subtle: oklch(0.32 0.05 75);
+  --warning-solid: #d97706;
   --destructive: oklch(0.7 0.17 25);
   --destructive-subtle: oklch(0.3 0.06 25);
+  --destructive-solid: #dc2626;
   --sidebar: oklch(0.185 0.006 260);
   --sidebar-foreground: oklch(0.85 0.006 255);
   --sidebar-muted: oklch(0.7 0.01 258);
@@ -157,11 +163,14 @@
   --input: #cbd5e1;
   --ring: #2667dc;
   --success: #15803d;
-  --success-subtle: #edf8f0;
+  --success-subtle: #e9f8ee;
+  --success-solid: #16a34a;
   --warning: #b45309;
-  --warning-subtle: #fef6e7;
-  --destructive: #b91c1c;
-  --destructive-subtle: #fdeeee;
+  --warning-subtle: #fff5dd;
+  --warning-solid: #d97706;
+  --destructive: #d0202e;
+  --destructive-subtle: #fdecee;
+  --destructive-solid: #dc2626;
   --info: #1d4ed8;
   --info-subtle: #eff6ff;
   --radius-card: 1.05rem;
@@ -223,10 +232,13 @@
   --color-ring: var(--ring);
   --color-success: var(--success);
   --color-success-subtle: var(--success-subtle);
+  --color-success-solid: var(--success-solid);
   --color-warning: var(--warning);
   --color-warning-subtle: var(--warning-subtle);
+  --color-warning-solid: var(--warning-solid);
   --color-destructive: var(--destructive);
   --color-destructive-subtle: var(--destructive-subtle);
+  --color-destructive-solid: var(--destructive-solid);
   --color-info: var(--info);
   --color-info-subtle: var(--info-subtle);
   --color-chart-1: var(--chart-1);
@@ -321,6 +333,27 @@
 }
 
 /* Circular loader: a rotating ring whose arc grows and shrinks. */
+/* Bars, progress and gauges grow into place once, then follow their data. */
+@keyframes grow-h { from { height: 0; } }
+@keyframes grow-w { from { width: 0; } }
+@keyframes sweep { from { stroke-dasharray: 0 1000; } }
+@utility animate-grow-h {
+  animation: grow-h 1200ms cubic-bezier(0.45, 0, 0.25, 1) backwards;
+  transition: height 500ms, opacity 200ms;
+  @media (prefers-reduced-motion: reduce) { animation: none; transition: none; }
+}
+@utility animate-grow-w {
+  animation: grow-w 1200ms cubic-bezier(0.45, 0, 0.25, 1) backwards;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+@utility animate-sweep {
+  animation: sweep 1400ms cubic-bezier(0.45, 0, 0.25, 1) backwards;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+
+/* Every icon is drawn with the same 1.5px line, whatever its size. */
+.lucide, .lucide * { stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+
 @keyframes spinner-rotate {
   to { transform: rotate(360deg); }
 }

@@ -37,8 +37,13 @@ export interface OnboardingDraft {
 /**
  * POST /api/v1/organisations/ — creates the workspace in one transaction; the
  * caller becomes its Owner. The server takes `name` and `country_code` today;
- * the other fields are a PROPOSED extension (docs/ARCHITECTURE.md §7).
+ * in live mode src/live/organisation.ts sends the rest in follow-up requests.
  */
+/** `invitations_sent` can be lower than asked: the server skips addresses it can't invite. */
+export interface CreatedOrganisationResult extends OrganisationSummary {
+  invitations_sent?: number;
+}
+
 export interface CreateOrganisationInput extends OrganisationDetails {
   industries: Industry[];
   modules: string[];

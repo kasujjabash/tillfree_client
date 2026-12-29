@@ -16,11 +16,15 @@ export interface PatientRef {
   /** Facility patient number, e.g. KMC-000123. */
   number: string;
   name: string;
-  sex: "female" | "male";
-  age: number;
+  sex: "male" | "female" | "other" | "intersex" | "unknown";
+  /** null when neither the date nor the year of birth is known. */
+  age: number | null;
 }
 
-export const SEX: Record<PatientRef["sex"], string> = { female: "Female", male: "Male" };
+/** Every value a record can hold. Forms offer SEX_CHOICES. */
+export const SEX: Record<PatientRef["sex"], string> = { male: "Male", female: "Female", other: "Other", intersex: "Intersex", unknown: "Not recorded" };
+
+export const SEX_CHOICES = (["male", "female", "other"] as const).map((value) => ({ value, label: SEX[value] }));
 
 export const CLINICS = ["General OPD", "Antenatal", "Child health", "Medical clinic", "Surgical clinic", "Dental", "Eye", "HIV care"] as const;
 export type Clinic = (typeof CLINICS)[number];
@@ -66,7 +70,7 @@ export const payerOptions = PAYERS.map((p) => ({ value: p, label: p }));
 
 export const DISTRICTS = ["Kampala", "Wakiso", "Mukono", "Mpigi", "Entebbe", "Jinja", "Luweero", "Masaka", "Mbarara", "Gulu", "Mbale", "Lira"] as const;
 
-export const RELATIONSHIPS = ["Spouse", "Parent", "Sibling", "Child", "Guardian", "Friend"] as const;
+export const RELATIONSHIPS = ["Spouse", "Parent", "Sibling", "Child", "Guardian", "Friend", "Other"] as const;
 
 export interface LabTest {
   name: string;

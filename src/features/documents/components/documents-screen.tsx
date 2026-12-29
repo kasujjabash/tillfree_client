@@ -1,5 +1,6 @@
 "use client";
 
+import { IconChip } from "@/components/data-display/icon-chip";
 import { Download, FileImage, FileSpreadsheet, FileText, FolderOpen, HardDrive, type LucideIcon, Upload, Files, Folders } from "lucide-react";
 import { useMemo } from "react";
 import { toast } from "sonner";
@@ -12,11 +13,11 @@ import { useWorkspace } from "@/features/workspace/workspace-provider";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/formatting";
 import { type DocumentFile, type DocumentFileType, FILE_TYPES, foldersFor } from "../types";
 
-const TYPE_ICON: Record<DocumentFileType, { icon: LucideIcon; className: string }> = {
-  pdf: { icon: FileText, className: "bg-destructive-subtle text-destructive" },
-  image: { icon: FileImage, className: "bg-violet-subtle text-violet" },
-  spreadsheet: { icon: FileSpreadsheet, className: "bg-success-subtle text-success" },
-  document: { icon: FileText, className: "bg-primary-subtle text-primary" },
+const TYPE_ICON: Record<DocumentFileType, LucideIcon> = {
+  pdf: FileText,
+  image: FileImage,
+  spreadsheet: FileSpreadsheet,
+  document: FileText,
 };
 
 export function formatBytes(bytes: number, ctx: Pick<RecordContext["format"], "locale">) {
@@ -29,12 +30,8 @@ function folderLabel(value: string, ctx: RecordContext) {
 }
 
 function FileIcon({ type }: { type: DocumentFileType }) {
-  const t = TYPE_ICON[type];
-  const Icon = t.icon;
   return (
-    <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${t.className}`} aria-hidden>
-      <Icon className="size-4" />
-    </span>
+    <IconChip icon={TYPE_ICON[type]} />
   );
 }
 
@@ -55,10 +52,10 @@ function buildConfig(folders: { value: string; label: string }[]): RecordScreenC
   ],
   tabs: { key: "recent", options: [{ value: null, label: "All files" }, { value: "yes", label: "Added in the last 30 days" }] },
   stats: [
-    { key: "total", label: "Files", icon: Files, tint: "blue", detail: () => "In your branches" },
-    { key: "recent", label: "Added this month", icon: Upload, tint: "green", detail: () => "In the last 30 days" },
-    { key: "folders", label: "Folders in use", icon: Folders, tint: "violet", detail: (_, ctx) => `Of ${foldersFor(ctx.organisation.industries).length} folders` },
-    { key: "storage_mb", label: "Storage used", icon: HardDrive, tint: "amber", detail: () => "Megabytes" },
+    { key: "total", label: "Files", icon: Files, detail: () => "In your branches" },
+    { key: "recent", label: "Added this month", icon: Upload, detail: () => "In the last 30 days" },
+    { key: "folders", label: "Folders in use", icon: Folders, detail: (_, ctx) => `Of ${foldersFor(ctx.organisation.industries).length} folders` },
+    { key: "storage_mb", label: "Storage used", icon: HardDrive, detail: () => "Megabytes" },
   ],
   columns: (ctx) => [
     {

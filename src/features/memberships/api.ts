@@ -49,6 +49,47 @@ export function useInviteMember() {
   });
 }
 
+export interface TemporaryPassword {
+  password: string;
+  expires_at: string;
+}
+
+/** Shown once; making another ends the one before. */
+export function useTemporaryPassword() {
+  const { organisation } = useWorkspace();
+  return useMutation({
+    mutationFn: (invitationId: string) =>
+      apiRequest<TemporaryPassword>(`/invitations/${encodeURIComponent(invitationId)}/temporary-password/`, { method: "POST", organisationId: organisation.id }),
+  });
+}
+
+export function useResendInvitation() {
+  const { organisation } = useWorkspace();
+  return useMutation({
+    mutationFn: (member: Member) => apiRequest(`/invitations/${encodeURIComponent(member.id)}/resend/`, { method: "POST", organisationId: organisation.id }),
+    onSuccess: (_, member) => toast.success(`Invitation sent again to ${member.user.email}`),
+    onError: (error) => toast.error(describeError(error)),
+  });
+}
+
+/** New roles are given before old ones are taken away, so nobody is left without access half-way. */
+export function useSetMemberRoles() {
+  const { organisation } = useWorkspace();
+  const queryClient = useQueryClient();
+  const organisationId = organisation.id;
+  return useMutation({
+    mutationFn: async ({ member, add, remove }: { member: Member; add: { role_id: string; branch_id: string | null }[]; remove: string[] }) => {
+      for (const role of add) await apiRequest("/role-assignments/", { method: "POST", organisationId, body: { membership: member.id, ...role } });
+      for (const id of remove) await apiRequest(`/role-assignments/${encodeURIComponent(id)}/`, { method: "DELETE", organisationId });
+    },
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.org(organisationId).members.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.org(organisationId).roles() }),
+      ]),
+  });
+}
+
 export function useSetMemberStatus() {
   const { organisation } = useWorkspace();
   const queryClient = useQueryClient();

@@ -1,9 +1,10 @@
 "use client";
 
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { useState } from "react";
 
-import { useReducedMotion } from "@/hooks/use-reduced-motion";
-import { ChartDataTable, OTHER_COLOR, SERIES_COLORS, Swatch, TooltipCard } from "./chart-parts";
+import { cn } from "@/lib/utils";
+import { ChartDataTable, OTHER_COLOR, SERIES_COLORS, Swatch } from "./chart-parts";
+import { DonutRing } from "./donut-ring";
 
 export interface DonutSegment {
   key: string;
@@ -16,7 +17,8 @@ export interface DonutSegment {
 /**
  * Part-to-whole at a glance, for at most five named parts plus "Other".
  * The legend beside it carries every value and share, so nothing depends on
- * reading angles or telling colours apart.
+ * reading angles or telling colours apart. Pointing at a part or its row
+ * shows that part in the centre.
  */
 export function DonutChart({
   segments,
@@ -29,7 +31,7 @@ export function DonutChart({
   totalDisplay: string;
   caption: string;
 }) {
-  const reduced = useReducedMotion();
+  const [active, setActive] = useState<string | null>(null);
   const total = segments.reduce((s, x) => s + x.value, 0) || 1;
   // Slots follow the API's order (stable per category); "other" is always grey.
   let slot = 0;
@@ -39,53 +41,25 @@ export function DonutChart({
     share: Math.round((s.value / total) * 1000) / 10,
   }));
 
+  const picked = colored.find((s) => s.key === active);
+
   return (
     <figure className="@container w-full">
       <div className="flex flex-col items-center gap-5 @md:flex-row">
-        <div aria-hidden className="relative size-[176px] shrink-0">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={colored}
-                dataKey="value"
-                nameKey="label"
-                innerRadius="64%"
-                outerRadius="100%"
-                paddingAngle={1.5}
-                stroke="var(--surface)"
-                strokeWidth={2}
-                startAngle={90}
-                endAngle={-270}
-                isAnimationActive={!reduced}
-              >
-                {colored.map((s) => (
-                  <Cell key={s.key} fill={s.color} />
-                ))}
-              </Pie>
-              <Tooltip
-                content={({ active, payload }) => {
-                  if (!active || !payload?.length) return null;
-                  const s = payload[0].payload as (typeof colored)[number];
-                  return (
-                    <TooltipCard
-                      title={s.label}
-                      rows={[{ name: `${s.share}% of total`, value: s.display, color: s.color }]}
-                    />
-                  );
-                }}
-              />
-            </PieChart>
-          </ResponsiveContainer>
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="text-meta text-muted-foreground">{totalLabel}</span>
-            <span className="max-w-[110px] truncate text-[15px] font-semibold tracking-[-0.01em]" data-numeric>
-              {totalDisplay}
-            </span>
-          </div>
-        </div>
-        <ul className="w-full min-w-0 flex-1 space-y-2.5" aria-hidden>
+        <DonutRing segments={colored} size={186} thickness={24} active={active} onActive={setActive} className="shrink-0">
+          <span className="max-w-[112px] truncate text-meta text-muted-foreground">{picked ? picked.label : totalLabel}</span>
+          <span className="max-w-[118px] truncate font-display text-[16px] font-semibold tracking-[-0.01em]" data-numeric>
+            {picked ? picked.display : totalDisplay}
+          </span>
+          {picked && <span className="text-meta font-medium text-primary">{picked.share}%</span>}
+        </DonutRing>
+        <ul className="w-full min-w-0 flex-1 space-y-0.5" aria-hidden onMouseLeave={() => setActive(null)}>
           {colored.map((s) => (
-            <li key={s.key} className="flex items-center gap-2.5 text-label font-normal">
+            <li
+              key={s.key}
+              onMouseEnter={() => setActive(s.key)}
+              className={cn("-mx-2 flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-label font-normal transition", active === s.key && "bg-accent", active && active !== s.key && "opacity-50")}
+            >
               <Swatch color={s.color} shape="dot" />
               <span className="min-w-0 flex-1 truncate">{s.label}</span>
               <span className="w-10 text-right text-meta text-muted-foreground tabular-nums">{s.share}%</span>

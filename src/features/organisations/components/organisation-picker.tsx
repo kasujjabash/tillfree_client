@@ -3,13 +3,12 @@
 import { ChevronRight, LogOut, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { FullPageLoader } from "@/components/feedback/full-page-loader";
 import { ErrorState } from "@/components/feedback/states";
 import { StatusBadge } from "@/components/feedback/status-badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth, useCurrentUser } from "@/features/authentication/auth-provider";
 import { AuthPanel } from "@/features/authentication/components/auth-panel";
 import type { MyMembership } from "@/types/api";
@@ -28,24 +27,23 @@ export function OrganisationPicker() {
 
   const active = memberships.data?.filter((m) => m.status === "active") ?? [];
   const pending = memberships.data?.filter((m) => m.status === "invited") ?? [];
-  const last = typeof window !== "undefined" ? lastOrganisation() : null;
+  // Rendered only below RequireAuth, so this always runs in the browser.
+  const [last] = useState(lastOrganisation);
 
-  // Nothing to choose from: a new user sets up their organisation first.
-  const needsSetup = !switching && memberships.data !== undefined && active.length === 0 && pending.length === 0;
+  // Where to go without asking, unless the user came here to switch: a new user sets up
+  // their organisation; others return to the last one they used, or open their only one.
+  let destination: string | null = null;
+  if (!switching && memberships.data) {
+    const target = active.find((m) => m.organisation.slug === last) ?? (memberships.data.length === 1 ? active[0] : undefined);
+    if (target) destination = `/${target.organisation.slug}/overview`;
+    else if (active.length === 0 && pending.length === 0) destination = "/onboarding";
+  }
   useEffect(() => {
-    if (needsSetup) router.replace("/onboarding/organisation");
-  }, [needsSetup, router]);
+    if (destination) router.replace(destination);
+  }, [destination, router]);
 
-  // Return to the last organisation used, or open the only one, unless the user explicitly came here to switch.
-  useEffect(() => {
-    if (switching || !memberships.data) return;
-    const usable = memberships.data.filter((m) => m.status === "active");
-    const only = memberships.data.length === 1 ? usable[0] : undefined;
-    const target = usable.find((m) => m.organisation.slug === lastOrganisation()) ?? only;
-    if (target) router.replace(`/${target.organisation.slug}/overview`);
-  }, [memberships.data, switching, router]);
-
-  if (needsSetup) return <FullPageLoader label="Opening setup" />;
+  // The list appears only when there is a choice to make.
+  if (memberships.isPending || destination) return <FullPageLoader label="Opening your workspace" />;
 
   return (
     <AuthPanel
@@ -70,14 +68,6 @@ export function OrganisationPicker() {
         </span>
       }
     >
-      {memberships.isPending && (
-        <div className="space-y-2">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-14 w-full rounded-lg" />
-          ))}
-        </div>
-      )}
-
       {memberships.isError && <ErrorState error={memberships.error} onRetry={() => memberships.refetch()} />}
 
       {memberships.data && (
@@ -109,7 +99,7 @@ export function OrganisationPicker() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-label">{m.organisation.name}</p>
                       <p className="text-meta text-muted-foreground">
-                        Invited as {m.roles.map((r) => r.name).join(", ")}. Accept from your invitation email.
+                        {m.roles.length > 0 && `Invited as ${m.roles.map((r) => r.name).join(", ")}. `}Accept from your invitation email.
                       </p>
                     </div>
                   </li>
@@ -136,7 +126,7 @@ function OrganisationRow({ membership: m, isLast }: { membership: MyMembership; 
           {isLast && <StatusBadge tone="neutral">Last used</StatusBadge>}
         </div>
         <p className="truncate text-meta text-muted-foreground">
-          {m.organisation.industries.map((i) => INDUSTRY_LABEL[i]).join(" & ")} · {m.roles.map((r) => r.name).join(", ")}
+          {[m.organisation.industries.map((i) => INDUSTRY_LABEL[i]).join(" & "), m.roles.map((r) => r.name).join(", ")].filter(Boolean).join(" · ")}
         </p>
       </div>
       <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />

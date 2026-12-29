@@ -1,22 +1,37 @@
 "use client";
 
-import { Check, ChevronRight, Minus, ShieldCheck, Users } from "lucide-react";
+import { IconChip } from "@/components/data-display/icon-chip";
+import { Check, ChevronRight, Copy, Minus, Pencil, Plus, ShieldCheck, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { Panel } from "@/components/data-display/panel";
 import { EmptyState, ErrorState } from "@/components/feedback/states";
 import { StatusBadge, type StatusTone } from "@/components/feedback/status-badge";
 import { Page, PageHeader } from "@/components/layout/page";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRoles } from "@/features/memberships/api";
 import type { OrganisationRole } from "@/features/memberships/types";
 import { useWorkspace } from "@/features/workspace/workspace-provider";
+import { describeError } from "@/lib/api/errors";
 import { formatNumber } from "@/lib/formatting";
-import { useRoleDetail, useRoleMemberCounts } from "../api";
+import { cn } from "@/lib/utils";
+import { useDeleteRole, useRoleDetail, useRoleMemberCounts } from "../api";
 import type { PermissionAction, RolePermissionGroup } from "../types";
+import { type RoleDraft, RoleEditor } from "./role-editor";
 
 const SENSITIVITY: Record<OrganisationRole["sensitivity"], { label: string; tone: StatusTone }> = {
   standard: { label: "Standard", tone: "neutral" },
@@ -36,21 +51,37 @@ export function RolesScreen() {
   const roles = useRoles();
   const counts = useRoleMemberCounts();
   const [open, setOpen] = useState<OrganisationRole | null>(null);
+  const [draft, setDraft] = useState<RoleDraft | null>(null);
+  const [deleting, setDeleting] = useState<OrganisationRole | null>(null);
+  const remove = useDeleteRole();
+  const canManage = can("access.role.manage");
+  const edit = (next: RoleDraft) => {
+    setOpen(null);
+    setDraft(next);
+  };
 
   return (
     <Page>
       <PageHeader
         title="Roles & permissions"
-        description="What each role can see and do. Give people a role from People."
+        description="What each role can see and do. Give people a role from Staff & Teams."
         actions={
-          can("organisations.membership.view") && (
-            <Button asChild variant="outline" className="h-9 px-3">
-              <Link href={href("people")}>
-                <Users aria-hidden />
-                Go to People
-              </Link>
-            </Button>
-          )
+          <>
+            {can("organisations.membership.view") && (
+              <Button asChild variant="outline" size="action">
+                <Link href={href("people")}>
+                  <Users aria-hidden />
+                  Staff & Teams
+                </Link>
+              </Button>
+            )}
+            {canManage && (
+              <Button variant="cta" size="action" onClick={() => setDraft({})}>
+                <Plus aria-hidden />
+                Create role
+              </Button>
+            )}
+          </>
         }
       />
 
@@ -79,13 +110,12 @@ export function RolesScreen() {
               return (
                 <li key={r.id}>
                   <div className="flex items-center gap-3 px-4 py-3.5 hover:bg-accent/60 sm:gap-4 sm:px-5">
-                    <span className="hidden size-9 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary sm:flex" aria-hidden>
-                      <ShieldCheck className="size-4" />
-                    </span>
+                    <IconChip icon={ShieldCheck} className="max-sm:hidden" />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <p className="font-medium">{r.name}</p>
                         <StatusBadge tone={s.tone}>{s.label}</StatusBadge>
+                        {r.custom && <StatusBadge tone="success">Custom</StatusBadge>}
                       </div>
                       <p className="mt-0.5 text-meta text-muted-foreground">{r.description}</p>
                     </div>
@@ -102,14 +132,66 @@ export function RolesScreen() {
           </ul>
         )}
       </Panel>
-      <p className="mt-3 text-meta text-muted-foreground">Built-in roles can&apos;t be changed. Custom roles are coming soon.</p>
+      <p className="mt-3 text-meta text-muted-foreground">Built-in roles can&apos;t be changed.{canManage && " To adjust one, open it and make a copy."}</p>
 
-      <RoleSheet role={open} count={open ? counts.data?.[open.id] : undefined} onClose={() => setOpen(null)} />
+      <RoleSheet role={open} count={open ? counts.data?.[open.id] : undefined} onClose={() => setOpen(null)} actions={canManage && open ? <RoleActions role={open} onEdit={edit} onDelete={setDeleting} /> : null} />
+      <RoleEditor draft={draft} onClose={() => setDraft(null)} />
+
+      <AlertDialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
+        {deleting && (
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete {deleting.name}?</AlertDialogTitle>
+              <AlertDialogDescription>This can&apos;t be undone. A role that someone still has can&apos;t be deleted.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                onClick={() =>
+                  remove.mutate(deleting.id, {
+                    onSuccess: () => {
+                      toast.success(`${deleting.name} deleted`);
+                      setOpen(null);
+                    },
+                    onError: (error) => toast.error(describeError(error)),
+                  })
+                }
+              >
+                Delete role
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        )}
+      </AlertDialog>
     </Page>
   );
 }
 
-function RoleSheet({ role, count, onClose }: { role: OrganisationRole | null; count: number | undefined; onClose: () => void }) {
+function RoleActions({ role, onEdit, onDelete }: { role: OrganisationRole; onEdit: (draft: RoleDraft) => void; onDelete: (role: OrganisationRole) => void }) {
+  return (
+    <footer className="flex flex-wrap items-center justify-end gap-2 border-t px-6 py-4">
+      {role.custom && (
+        <Button variant="ghost" className="mr-auto text-destructive hover:text-destructive" onClick={() => onDelete(role)}>
+          <Trash2 aria-hidden />
+          Delete
+        </Button>
+      )}
+      <Button variant={role.custom ? "outline" : "default"} onClick={() => onEdit({ copyOf: role })}>
+        <Copy aria-hidden />
+        Make a copy
+      </Button>
+      {role.custom && (
+        <Button onClick={() => onEdit({ role })}>
+          <Pencil aria-hidden />
+          Edit role
+        </Button>
+      )}
+    </footer>
+  );
+}
+
+function RoleSheet({ role, count, actions, onClose }: { role: OrganisationRole | null; count: number | undefined; actions: React.ReactNode; onClose: () => void }) {
   const detail = useRoleDetail(role?.id ?? null);
   const { format } = useWorkspace();
   const areas = detail.data ? [...new Set(detail.data.groups.map((g) => g.area))] : [];
@@ -140,6 +222,8 @@ function RoleSheet({ role, count, onClose }: { role: OrganisationRole | null; co
                     <Skeleton key={i} className="h-8 w-full" />
                   ))}
                 </div>
+              ) : detail.data.allowed ? (
+                <AllowedList areas={detail.data.allowed} />
               ) : (
                 <div className="overflow-hidden rounded-lg border">
                   <table className="w-full text-body">
@@ -162,7 +246,7 @@ function RoleSheet({ role, count, onClose }: { role: OrganisationRole | null; co
                   </table>
                 </div>
               )}
-              <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-meta text-muted-foreground" aria-label="Legend">
+              <ul className={cn("mt-4 flex flex-wrap gap-x-4 gap-y-1 text-meta text-muted-foreground", detail.data?.allowed && "hidden")} aria-label="Legend">
                 <li className="inline-flex items-center gap-1.5">
                   <Check className="size-3.5 text-success" aria-hidden /> Allowed
                 </li>
@@ -174,10 +258,32 @@ function RoleSheet({ role, count, onClose }: { role: OrganisationRole | null; co
                 </li>
               </ul>
             </div>
+            {actions}
           </>
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+function AllowedList({ areas }: { areas: { area: string; items: string[] }[] }) {
+  if (!areas.length) return <p className="text-body text-muted-foreground">This role has no permissions yet.</p>;
+  return (
+    <div className="space-y-5">
+      {areas.map(({ area, items }) => (
+        <section key={area} aria-label={area}>
+          <h3 className="text-label">{area}</h3>
+          <ul className="mt-2 space-y-1.5">
+            {items.map((item) => (
+              <li key={item} className="flex items-start gap-2 text-body text-secondary-foreground">
+                <Check className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
 

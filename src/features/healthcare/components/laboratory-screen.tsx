@@ -76,10 +76,10 @@ const config: RecordScreenConfig<LabRequest> = {
     ],
   },
   stats: [
-    { key: "pending", label: "Pending", icon: TestTubes, tint: "blue", detail: (s) => `${s.awaiting_sample ?? 0} awaiting a sample · ${s.urgent_pending ?? 0} urgent` },
-    { key: "overdue", label: "Overdue", icon: AlarmClock, tint: "red", detail: () => "Past the expected result time" },
-    { key: "ready_today", label: "Results today", icon: FlaskConical, tint: "green", detail: (s) => `${s.requested_today ?? 0} requested today` },
-    { key: "average_turnaround", label: "Turnaround, hours", icon: Timer, tint: "violet", detail: () => "Request to result, last 7 days" },
+    { key: "pending", label: "Pending", icon: TestTubes, detail: (s) => `${s.awaiting_sample ?? 0} awaiting a sample · ${s.urgent_pending ?? 0} urgent` },
+    { key: "overdue", label: "Overdue", icon: AlarmClock, detail: () => "Past the expected result time" },
+    { key: "ready_today", label: "Results today", icon: FlaskConical, detail: (s) => `${s.requested_today ?? 0} requested today` },
+    { key: "average_turnaround", label: "Turnaround, hours", icon: Timer, detail: () => "Request to result, last 7 days" },
   ],
   columns: (ctx) => [
     {

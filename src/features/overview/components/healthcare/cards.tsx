@@ -1,12 +1,15 @@
 "use client";
 
-import { Activity, BedDouble, Calendar, ChartColumn, FlaskConical, House, Receipt, Truck, UserRoundCheck } from "lucide-react";
+import { Activity, Calendar, ChartColumn, FlaskConical, House, type LucideIcon, Receipt, Truck, UserRoundCheck } from "lucide-react";
+import { useState } from "react";
 
-import { Ring } from "@/components/charts/ring";
 import { SERIES_COLORS, OTHER_COLOR } from "@/components/charts/chart-parts";
+import { DonutRing } from "@/components/charts/donut-ring";
 import { Panel, PanelBody, PanelHeader, PanelLinkFooter } from "@/components/data-display/panel";
 import { PersonAvatar } from "@/components/data-display/person-avatar";
 import { StatusBadge, type StatusTone } from "@/components/feedback/status-badge";
+import { EmailCodeForm } from "@/components/feedback/email-code-form";
+import { TwoStepNeeded } from "@/components/feedback/two-step-needed";
 import { useWorkspace } from "@/features/workspace/workspace-provider";
 import { formatDate, formatMoney, formatNumber, formatTime } from "@/lib/formatting";
 import { cn } from "@/lib/utils";
@@ -17,26 +20,27 @@ type Block<K extends keyof HealthcareOverview> = NonNullable<HealthcareOverview[
 
 export function TopServices({ services }: { services: Block<"services_this_month"> }) {
   const { format, href } = useWorkspace();
+  const [active, setActive] = useState<string | null>(null);
   const total = services.reduce((n, s) => n + s.count, 0);
   const parts = services.map((s, i) => ({ ...s, value: s.count, color: s.key === "other" ? OTHER_COLOR : SERIES_COLORS[i % SERIES_COLORS.length] }));
+  const picked = parts.find((p) => p.key === active);
   return (
     <Panel aria-labelledby="services-title">
       <PanelHeader
         titleId="services-title"
         title="Top services this month"
         icon={ChartColumn}
-        tint="violet"
         actions={<CardMenu label="Top services" links={[{ label: "Open reports", href: href("reports") }]} />}
       />
       <PanelBody>
-        <Ring parts={parts} size={190} thickness={30} gap={3} className="mx-auto">
-          <span className="text-meta font-medium text-secondary-foreground">Total visits</span>
-          <span className="mt-0.5 text-figure">{formatNumber(total, format)}</span>
-        </Ring>
+        <DonutRing segments={parts} size={200} thickness={28} active={active} onActive={setActive}>
+          <span className="max-w-[116px] truncate text-meta font-medium text-secondary-foreground">{picked ? picked.label : "Total visits"}</span>
+          <span className="mt-0.5 text-figure">{formatNumber(picked ? picked.count : total, format)}</span>
+        </DonutRing>
         {parts.length > 0 ? (
           <ul className="mt-3.5 flex flex-wrap gap-x-3.5 gap-y-2">
             {parts.map((p) => (
-              <li key={p.key} className="flex items-center gap-1.5 text-label">
+              <li key={p.key} onMouseEnter={() => setActive(p.key)} onMouseLeave={() => setActive(null)} className={cn("flex items-center gap-1.5 text-label transition-opacity", active && active !== p.key && "opacity-45")}>
                 <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: p.color }} />
                 {formatNumber(p.count, format)}
                 <span className="text-meta font-medium text-secondary-foreground">{p.label}</span>
@@ -46,6 +50,18 @@ export function TopServices({ services }: { services: Block<"services_this_month
         ) : (
           <p className="mt-3.5 text-center text-[13px] text-muted-foreground">Services appear here after the first visit.</p>
         )}
+      </PanelBody>
+    </Panel>
+  );
+}
+
+/** A module the organisation chose that isn't built yet. */
+export function ComingSoon({ title, icon }: { title: string; icon: LucideIcon }) {
+  return (
+    <Panel aria-label={title}>
+      <PanelHeader title={title} icon={icon} />
+      <PanelBody>
+        <StatusBadge tone="neutral">Coming soon</StatusBadge>
       </PanelBody>
     </Panel>
   );
@@ -65,7 +81,6 @@ export function TodaysProfessionals({ professionals: p }: { professionals: Block
         titleId="professionals-title"
         title="Today's professionals"
         icon={UserRoundCheck}
-        tint="green"
         actions={<CardMenu label="Today's professionals" links={[{ label: "Open staff scheduling", href: href("healthcare/rota") }]} />}
       />
       <PanelBody>
@@ -107,15 +122,19 @@ export function TodaysProfessionals({ professionals: p }: { professionals: Block
   );
 }
 
-export function UpcomingAppointments({ appointments, today }: { appointments: Block<"upcoming_appointments">; today: string }) {
+export function UpcomingAppointments({ appointments, need, today }: { appointments: HealthcareOverview["upcoming_appointments"]; need: HealthcareOverview["names_need"]; today: string }) {
   const { format, href } = useWorkspace();
   const label = usePatientLabel();
   const dayOf = (at: string) => new Intl.DateTimeFormat("en-CA", { timeZone: format.timeZone }).format(new Date(at));
   return (
     <Panel aria-labelledby="upcoming-title">
-      <PanelHeader titleId="upcoming-title" title="Upcoming appointments" icon={Calendar} viewAllHref={href("healthcare/appointments")} />
+      <PanelHeader titleId="upcoming-title" title="Upcoming appointments" icon={Calendar} viewAllHref={href("healthcare/appointments")} actions={<CardMenu label="Upcoming appointments" links={[{ label: "Open appointments", href: href("healthcare/appointments") }]} privacy />} />
       <PanelBody className="flex flex-col">
-        {appointments.length ? (
+        {!appointments && need === "email" ? (
+          <EmailCodeForm />
+        ) : !appointments ? (
+          <TwoStepNeeded description="Patient names show after you turn on two-step verification and sign in again." />
+        ) : appointments.length ? (
           <ul className="space-y-3.5">
             {appointments.map((a) => (
               <li key={a.id} className="flex items-center gap-2.5">
@@ -147,6 +166,7 @@ export function UpcomingAppointments({ appointments, today }: { appointments: Bl
 
 export function Laboratory({ lab }: { lab: Block<"laboratory"> }) {
   const { href } = useWorkspace();
+  const [active, setActive] = useState<string | null>(null);
   const parts = [
     { key: "completed", label: "Completed", value: lab.completed, color: "var(--success)" },
     { key: "processing", label: "Processing", value: lab.processing, color: "var(--primary-bright)" },
@@ -154,19 +174,20 @@ export function Laboratory({ lab }: { lab: Block<"laboratory"> }) {
     { key: "cancelled", label: "Cancelled", value: lab.cancelled, color: "var(--destructive)" },
   ];
   const total = parts.reduce((n, p) => n + p.value, 0);
+  const picked = parts.find((p) => p.key === active);
   return (
     <Panel aria-labelledby="lab-title">
-      <PanelHeader titleId="lab-title" title="Lab & diagnostics" icon={FlaskConical} tint="violet" viewAllHref={href("healthcare/laboratory")} />
+      <PanelHeader titleId="lab-title" title="Lab & diagnostics" icon={FlaskConical} viewAllHref={href("healthcare/laboratory")} />
       <PanelBody className="@container">
         <div className="flex flex-col items-center gap-[18px] @[17rem]:flex-row">
-          <Ring parts={parts} size={130} thickness={16} gap={2}>
-            <span className="text-figure-sm">{total}</span>
-            <span className="text-meta font-medium text-muted-foreground">Samples · 7d</span>
-          </Ring>
+          <DonutRing segments={parts} size={140} thickness={16} active={active} onActive={setActive} className="shrink-0">
+            <span className="text-figure-sm">{picked ? picked.value : total}</span>
+            <span className="max-w-[84px] text-meta font-medium text-muted-foreground">{picked ? picked.label : "Samples · 7d"}</span>
+          </DonutRing>
           <dl className="w-full min-w-0 flex-1 space-y-2.5 text-[13px] leading-[18px]">
             {parts.map((p) => (
-              <div key={p.key} className="flex items-center gap-2">
-                <span aria-hidden className="size-[9px] shrink-0 rounded-[3px]" style={{ backgroundColor: p.color }} />
+              <div key={p.key} onMouseEnter={() => setActive(p.key)} onMouseLeave={() => setActive(null)} className={cn("flex items-center gap-2 transition-opacity", active && active !== p.key && "opacity-45")}>
+                <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: p.color }} />
                 <dt className="min-w-0 flex-1 text-secondary-foreground">{p.label}</dt>
                 <dd className={cn("font-medium whitespace-nowrap", p.key === "cancelled" && p.value > 0 && "text-destructive")}>
                   {p.value} ({total ? Math.round((p.value / total) * 100) : 0}%)
@@ -191,7 +212,7 @@ export function Deliveries({ deliveries: d }: { deliveries: Block<"deliveries"> 
   ];
   return (
     <Panel aria-labelledby="deliveries-title">
-      <PanelHeader titleId="deliveries-title" title="Medicine deliveries" icon={Truck} tint="amber" viewAllHref={href("healthcare/pharmacy")} />
+      <PanelHeader titleId="deliveries-title" title="Medicine deliveries" icon={Truck} viewAllHref={href("healthcare/pharmacy")} />
       <PanelBody>
         <dl className="space-y-3.5 text-[13px] leading-[18px]">
           {rows.map((r) => (
@@ -221,7 +242,7 @@ export function Billing({ billing: b, today }: { billing: Block<"billing">; toda
   const lastMonth = new Intl.DateTimeFormat(format.locale, { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 2, 1)));
   return (
     <Panel aria-labelledby="billing-title">
-      <PanelHeader titleId="billing-title" title="Billing overview" icon={Receipt} tint="green" viewAllHref={href("healthcare/billing")} />
+      <PanelHeader titleId="billing-title" title="Billing overview" icon={Receipt} viewAllHref={href("healthcare/billing")} />
       <PanelBody>
         <p className="text-meta font-medium text-secondary-foreground">Collected this month</p>
         <p className="mt-3.5 flex flex-wrap items-center gap-x-2">
@@ -300,7 +321,7 @@ export function CareMetrics({ metrics }: { metrics: Block<"metrics"> }) {
   const { href } = useWorkspace();
   return (
     <Panel aria-labelledby="metrics-title">
-      <PanelHeader titleId="metrics-title" title="Care metrics" icon={House} tint="sky" viewAllHref={href("reports")} />
+      <PanelHeader titleId="metrics-title" title="Care metrics" icon={House} viewAllHref={href("reports")} />
       <PanelBody className="flex flex-col">
         {metrics.length ? (
           <dl className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
@@ -320,45 +341,6 @@ export function CareMetrics({ metrics }: { metrics: Block<"metrics"> }) {
           </dl>
         ) : (
           <EmptyNote>Metrics appear after your first week of visits.</EmptyNote>
-        )}
-      </PanelBody>
-    </Panel>
-  );
-}
-
-/** A ward at or above this share of beds is flagged as nearly full. */
-const NEARLY_FULL = 0.9;
-
-/** Only for facilities with wards. Nearly full wards say so in words, not only colour. */
-export function BedOccupancy({ inpatients }: { inpatients: Block<"inpatients"> }) {
-  const { href } = useWorkspace();
-  return (
-    <Panel aria-labelledby="wards-title">
-      <PanelHeader titleId="wards-title" title="Bed occupancy" icon={BedDouble} tint="sky" viewAllHref={href("healthcare/inpatients")} />
-      <PanelBody className="flex flex-col">
-        {inpatients.wards.length ? (
-          <ul className="grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-2">
-            {inpatients.wards.map((w) => {
-              const share = w.beds > 0 ? w.occupied / w.beds : 0;
-              const full = share >= NEARLY_FULL;
-              return (
-                <li key={w.id}>
-                  <div className="mb-1.5 flex items-baseline justify-between gap-3 text-label">
-                    <span className="truncate font-normal text-secondary-foreground">{w.name}</span>
-                    <span className="shrink-0">
-                      {full && <span className="mr-2 text-warning">Nearly full</span>}
-                      {w.occupied} / {w.beds} beds
-                    </span>
-                  </div>
-                  <div aria-hidden className="h-2 overflow-hidden rounded-full bg-muted">
-                    <div className={cn("h-full rounded-full", full ? "bg-warning" : "bg-primary-bright")} style={{ width: `${Math.min(100, share * 100)}%` }} />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <EmptyNote>Add wards and beds in Inpatients to track occupancy.</EmptyNote>
         )}
       </PanelBody>
     </Panel>

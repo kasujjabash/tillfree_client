@@ -1,8 +1,9 @@
 "use client";
 
+import { IconChip } from "@/components/data-display/icon-chip";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Laptop, ShieldCheck, Smartphone, Tablet } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -29,36 +30,52 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FormAlert } from "@/features/authentication/components/auth-panel";
 import { applyApiErrors, Required, SettingsSection, ToggleSwitch } from "@/features/administration/components/form-parts";
+import { isMockMode } from "@/config/env";
 import { useWorkspace } from "@/features/workspace/workspace-provider";
 import { describeError, isApiError } from "@/lib/api/errors";
 import { formatDate, formatRelative } from "@/lib/formatting";
 import { useChangePassword, useRevokeOtherSessions, useRevokeSession, useSecurity, useSetTwoStep } from "../api";
+import { AuthenticatorCard } from "./authenticator-card";
 import type { SecurityOverview, UserSession } from "../types";
 
 export function SecurityScreen() {
-  const security = useSecurity();
   return (
     <Page width="narrow">
       <PageHeader title="Sign-in & security" description="Your password, two-step verification and the devices signed in to your account." />
-      <div className="flex flex-col gap-5">
-        <PasswordSection changedAt={security.data?.password_changed_at ?? null} />
-        {security.isError ? (
-          <Panel>
-            <ErrorState error={security.error} onRetry={() => security.refetch()} />
-          </Panel>
-        ) : !security.data ? (
-          <>
-            <Skeleton className="h-36 w-full rounded-xl" />
-            <Skeleton className="h-72 w-full rounded-xl" />
-          </>
-        ) : (
-          <>
-            <TwoStepCard security={security.data} />
-            <SessionsCard sessions={security.data.sessions} />
-          </>
-        )}
-      </div>
+      <SecuritySections />
     </Page>
+  );
+}
+
+/** Also a tab in Settings. */
+export function SecuritySections() {
+  const security = useSecurity();
+  const { roles } = useWorkspace();
+  const twoStep = useRef<HTMLDivElement>(null);
+  // Links from "Two-step verification needed" land on that card, once it has loaded.
+  const loaded = Boolean(security.data);
+  useEffect(() => {
+    if (loaded && window.location.hash === "#two-step") twoStep.current?.scrollIntoView({ block: "center" });
+  }, [loaded]);
+  return (
+    <div className="flex flex-col gap-5">
+      <PasswordSection changedAt={security.data?.password_changed_at ?? null} />
+      {security.isError ? (
+        <Panel>
+          <ErrorState error={security.error} onRetry={() => security.refetch()} />
+        </Panel>
+      ) : !security.data ? (
+        <>
+          <Skeleton className="h-36 w-full rounded-xl" />
+          <Skeleton className="h-72 w-full rounded-xl" />
+        </>
+      ) : (
+        <>
+          <div ref={twoStep}>{isMockMode ? <TwoStepCard security={security.data} /> : <AuthenticatorCard enabled={security.data.mfa.enabled} optional={!roles.some((r) => r.key === "owner")} />}</div>
+          <SessionsCard sessions={security.data.sessions} />
+        </>
+      )}
+    </div>
   );
 }
 
@@ -69,10 +86,12 @@ const passwordSchema = z
     current_password: z.string().min(1, "Enter your current password."),
     new_password: z
       .string()
-      .min(10, "Use at least 10 characters.")
+      .min(12, "Use at least 12 characters.")
       .max(128, "Use 128 characters or fewer.")
-      .regex(/[A-Za-z]/, "Include at least one letter.")
-      .regex(/[0-9]/, "Include at least one number."),
+      .regex(/[a-z]/, "Include a lower case letter.")
+      .regex(/[A-Z]/, "Include an upper case letter.")
+      .regex(/[0-9]/, "Include a number.")
+      .regex(/[^A-Za-z0-9\s]/, "Include a symbol."),
     confirm_password: z.string().min(1, "Type the new password again."),
   })
   .refine((v) => v.new_password === v.confirm_password, { path: ["confirm_password"], message: "The passwords don't match." })
@@ -101,7 +120,7 @@ function PasswordSection({ changedAt }: { changedAt: string | null }) {
 
   const fields: { name: keyof PasswordValues; label: string; autoComplete: string; description?: string }[] = [
     { name: "current_password", label: "Current password", autoComplete: "current-password" },
-    { name: "new_password", label: "New password", autoComplete: "new-password", description: "At least 10 characters, with a letter and a number." },
+    { name: "new_password", label: "New password", autoComplete: "new-password", description: "At least 12 characters, with upper and lower case letters, a number and a symbol." },
     { name: "confirm_password", label: "Confirm new password", autoComplete: "new-password" },
   ];
 
@@ -161,9 +180,7 @@ function TwoStepCard({ security }: { security: SecurityOverview }) {
   return (
     <Panel aria-labelledby="mfa-title">
       <div className="flex items-start gap-4 px-5 py-4">
-        <span className="hidden size-10 shrink-0 items-center justify-center rounded-full bg-success-subtle text-success sm:flex" aria-hidden>
-          <ShieldCheck className="size-[18px]" />
-        </span>
+        <IconChip icon={ShieldCheck} size="md" className="max-sm:hidden" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="mfa-title" className="text-[15px] leading-6 font-semibold">
@@ -287,20 +304,17 @@ function SessionsCard({ sessions }: { sessions: UserSession[] }) {
       />
       <ul className="divide-y">
         {sessions.map((s) => {
-          const Icon = DEVICE_ICON[s.platform];
           const pending = revoke.isPending && revoke.variables === s.id;
           return (
             <li key={s.id} className="flex items-center gap-3 px-5 py-3.5">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground" aria-hidden>
-                <Icon className="size-4" />
-              </span>
+              <IconChip icon={DEVICE_ICON[s.platform]} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <p className="font-medium">{s.device}</p>
                   {s.current && <StatusBadge tone="success">This device</StatusBadge>}
                 </div>
                 <p className="truncate text-meta text-muted-foreground">
-                  {s.browser} · {s.location}
+                  {[s.browser, s.location].filter(Boolean).join(" · ")}
                 </p>
                 <p className="truncate text-meta text-muted-foreground">
                   <span className="font-mono">{s.ip_address}</span> · {s.current ? "Active now" : `Last active ${formatRelative(s.last_active_at, format)}`}

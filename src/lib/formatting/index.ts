@@ -89,6 +89,9 @@ export function formatRelative(iso: string, ctx: Pick<FormatContext, "locale">, 
   return rtf.format(Math.round(delta), "year");
 }
 
+/** "+256774960352" -> "+256 774 960 352". Other countries' numbers stay as they are. */
+export const formatPhone = (e164: string) => e164.replace(/^\+(25[0-9])(\d{3})(\d{3})(\d{3})$/, "+$1 $2 $3 $4");
+
 /** "Amina Nakato" -> "AN". Used for avatars; never for identifying patients. */
 export function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);

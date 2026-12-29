@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { isMockMode } from "@/config/env";
 import { useWorkspace } from "@/features/workspace/workspace-provider";
 import { apiRequest } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/query-keys";
 import type { CursorPage } from "@/types/api";
-import type { AuditActor, Integration, OrganisationSettings, RoleDetail, Subscription } from "./types";
+import type { AuditActor, Integration, OrganisationSettings, RoleDetail, RoleInput, RolePermissionArea, Subscription } from "./types";
 
 /** Tenant keys for this feature, always under ["org", orgId]. */
 function orgKeys(orgId: string) {
@@ -14,6 +15,7 @@ function orgKeys(orgId: string) {
     subscription: [...root, "subscription"] as const,
     integrations: [...root, "integrations"] as const,
     roleCounts: [...root, "roles", "member-counts"] as const,
+    rolePermissions: [...root, "roles", "permissions"] as const,
     role: (id: string) => [...root, "roles", "detail", id] as const,
     auditActors: [...root, "audit", "actors"] as const,
   };
@@ -108,6 +110,36 @@ export function useRoleDetail(roleId: string | null) {
   });
 }
 
+/** Everything a custom role can be allowed to do. */
+export function useRolePermissions(enabled: boolean) {
+  const { organisation } = useWorkspace();
+  return useQuery({
+    queryKey: orgKeys(organisation.id).rolePermissions,
+    queryFn: ({ signal }) => apiRequest<RolePermissionArea[]>("/roles/permissions/", { organisationId: organisation.id, signal }),
+    enabled,
+  });
+}
+
+/** Creates a custom role, or changes the one with this id. */
+export function useSaveRole() {
+  const { organisation } = useWorkspace();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: RoleInput }) =>
+      apiRequest(id ? `/roles/${encodeURIComponent(id)}/` : "/roles/", { method: id ? "PATCH" : "POST", organisationId: organisation.id, body: input }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.org(organisation.id).roles() }),
+  });
+}
+
+export function useDeleteRole() {
+  const { organisation } = useWorkspace();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiRequest(`/roles/${encodeURIComponent(id)}/`, { method: "DELETE", organisationId: organisation.id }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.org(organisation.id).roles() }),
+  });
+}
+
 // ─── Audit ──────────────────────────────────────────────────────────────────
 
 export function useAuditActors() {
@@ -115,6 +147,8 @@ export function useAuditActors() {
   return useQuery({
     queryKey: orgKeys(organisation.id).auditActors,
     queryFn: ({ signal }) => apiRequest<AuditActor[]>("/audit/events/actors/", { organisationId: organisation.id, signal }),
+    // The server has no list of people for this filter yet.
+    enabled: isMockMode,
     staleTime: 10 * 60_000,
   });
 }

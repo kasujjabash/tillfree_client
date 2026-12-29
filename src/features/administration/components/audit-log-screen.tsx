@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { StatusBadge, type StatusTone } from "@/components/feedback/status-badge";
 import { SortableHeader } from "@/components/tables/data-table-controls";
 import { RecordsScreen } from "@/features/records/components/records-screen";
+import { forLive } from "@/features/records/for-live";
 import type { RecordScreenConfig } from "@/features/records/types";
 import { formatDateTime, formatRelative } from "@/lib/formatting";
 import { useAuditActors } from "../api";
@@ -75,10 +76,10 @@ function buildConfig(actors: AuditActor[]): RecordScreenConfig<AuditEvent> {
       { key: "actor", title: "Person", options: [...actors.map((a) => ({ value: a.id, label: a.name })), { value: "system", label: "System" }] },
     ],
     stats: [
-      { key: "today", label: "Events today", icon: Activity, tint: "blue", detail: () => "In the last 24 hours" },
-      { key: "week", label: "Events this week", icon: CalendarClock, tint: "violet", detail: () => "In the last 7 days" },
-      { key: "actors", label: "People active", icon: Users, tint: "green", detail: () => "In the last 7 days" },
-      { key: "failed_sign_ins", label: "Failed sign-ins", icon: ShieldAlert, tint: "red", detail: () => "In the last 7 days" },
+      { key: "today", label: "Events today", icon: Activity, detail: () => "In the last 24 hours" },
+      { key: "week", label: "Events this week", icon: CalendarClock, detail: () => "In the last 7 days" },
+      { key: "actors", label: "People active", icon: Users, detail: () => "In the last 7 days" },
+      { key: "failed_sign_ins", label: "Failed sign-ins", icon: ShieldAlert, detail: () => "In the last 7 days" },
     ],
     columns: (ctx) => [
       {
@@ -165,6 +166,6 @@ function buildConfig(actors: AuditActor[]): RecordScreenConfig<AuditEvent> {
 
 export function AuditLogScreen() {
   const actors = useAuditActors();
-  const config = useMemo(() => buildConfig(actors.data ?? []), [actors.data]);
+  const config = useMemo(() => forLive(buildConfig(actors.data ?? []), { config: { searchable: false } }), [actors.data]);
   return <RecordsScreen config={config} />;
 }

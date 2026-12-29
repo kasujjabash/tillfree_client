@@ -60,16 +60,15 @@ const config: RecordScreenConfig<PurchaseOrder> = {
     ],
   },
   stats: [
-    { key: "open_count", label: "Waiting for delivery", icon: ClipboardList, tint: "blue", detail: (s) => `${count(s.drafts, "draft")} not yet sent` },
-    { key: "on_order", label: "Value on order", icon: Truck, tint: "violet", detail: () => "Not yet received" },
+    { key: "open_count", label: "Waiting for delivery", icon: ClipboardList, detail: (s) => `${count(s.drafts, "draft")} not yet sent` },
+    { key: "on_order", label: "Value on order", icon: Truck, detail: () => "Not yet received" },
     {
       key: "late",
       label: "Late deliveries",
       icon: CalendarClock,
-      tint: "red",
       detail: (s) => (Number(s.late ?? 0) > 0 ? <span className="text-destructive">Past the expected date</span> : "Everything on time"),
     },
-    { key: "received_this_month", label: "Received this month", icon: PackageCheck, tint: "green", detail: (s) => count(s.received_count, "order") },
+    { key: "received_this_month", label: "Received this month", icon: PackageCheck, detail: (s) => count(s.received_count, "order") },
   ],
   columns: (ctx) => [
     {

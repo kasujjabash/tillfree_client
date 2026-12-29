@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { EmptyState, StateAction } from "@/components/feedback/states";
 import { useCurrentNavItem } from "@/features/shell/use-visible-navigation";
+import { isMockMode } from "@/config/env";
 import { canSee } from "@/config/navigation";
 import { useWorkspace } from "../workspace-provider";
 
@@ -28,7 +29,9 @@ export function WorkspaceRouteGuard({ children }: { children: React.ReactNode })
       description={
         reason === "module"
           ? "This module isn't part of your organisation's plan. An owner can enable it from Modules."
-          : "Ask an administrator for a role that includes it."
+          : !isMockMode && item.permission?.startsWith("healthcare.")
+            ? "Patient information is open to clinical roles only, not to owners or administrators. Someone who manages people can invite a colleague with a clinical role from Staff & Teams."
+            : "Ask an administrator for a role that includes it."
       }
       action={
         <StateAction asChild>

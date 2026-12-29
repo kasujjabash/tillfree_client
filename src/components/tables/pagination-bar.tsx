@@ -15,6 +15,8 @@ export interface PaginationProps {
   onPageChange: (page: number) => void;
   onPageSizeChange?: (size: number) => void;
   pageSizeOptions?: number[];
+  /** There are more rows than `count`; the server doesn't count them. */
+  more?: boolean;
   /** Noun for the summary, e.g. "people". */
   noun?: string;
 }
@@ -47,6 +49,7 @@ export function PaginationBar({
   onPageSizeChange,
   pageSizeOptions = [10, 25, 50, 100],
   noun = "entries",
+  more,
 }: PaginationProps) {
   if (count === 0) return null;
   const pages = Math.max(1, Math.ceil(count / pageSize));
@@ -56,10 +59,8 @@ export function PaginationBar({
 
   return (
     <nav className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3" aria-label="Pagination">
-      <p className="text-meta text-muted-foreground" aria-live="polite">
-        Showing <span className="font-medium text-foreground tabular-nums">{from}</span> to{" "}
-        <span className="font-medium text-foreground tabular-nums">{to}</span> of{" "}
-        <span className="font-medium text-foreground tabular-nums">{count}</span> {noun}
+      <p className="text-label font-normal text-secondary-foreground tabular-nums" aria-live="polite">
+        Showing {from}–{to} of {more ? "many" : count.toLocaleString()} {noun}
       </p>
 
       <div className="flex items-center gap-4">
@@ -82,16 +83,10 @@ export function PaginationBar({
         )}
 
         {pages > 1 && (
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="icon"
-              className="bg-surface"
-              onClick={() => onPageChange(current - 1)}
-              disabled={current <= 1}
-              aria-label="Previous page"
-            >
+          <div className="flex items-center gap-1.5">
+            <Button variant="outline" className="h-10 gap-2 px-3 sm:px-[18px]" onClick={() => onPageChange(current - 1)} disabled={current <= 1} aria-label="Previous page">
               <ChevronLeft aria-hidden />
+              <span className="max-sm:hidden">Previous</span>
             </Button>
             <ul className="hidden items-center gap-1 sm:flex">
               {pageItems(current, pages).map((p, i) =>
@@ -102,9 +97,9 @@ export function PaginationBar({
                 ) : (
                   <li key={p}>
                     <Button
-                      variant={p === current ? "default" : "ghost"}
+                      variant="ghost"
                       size="icon"
-                      className={cn("min-w-8 px-1.5 tabular-nums", p !== current && "text-muted-foreground")}
+                      className={cn("min-w-8 px-1.5 tabular-nums", p === current ? "bg-primary-subtle text-primary" : "text-secondary-foreground")}
                       onClick={() => onPageChange(p)}
                       aria-label={`Page ${p}`}
                       aria-current={p === current ? "page" : undefined}
@@ -118,15 +113,9 @@ export function PaginationBar({
             <span className="px-2 text-meta text-muted-foreground tabular-nums sm:hidden">
               {current} / {pages}
             </span>
-            <Button
-              variant="outline"
-              size="icon"
-              className="bg-surface"
-              onClick={() => onPageChange(current + 1)}
-              disabled={current >= pages}
-              aria-label="Next page"
-            >
+            <Button variant="outline" className="h-10 gap-2 px-3 sm:px-[18px]" onClick={() => onPageChange(current + 1)} disabled={current >= pages} aria-label="Next page">
               <ChevronRight aria-hidden />
+              <span className="max-sm:hidden">Next</span>
             </Button>
           </div>
         )}

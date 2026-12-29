@@ -2,7 +2,7 @@ import { ChevronRight, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 import { cn } from "@/lib/utils";
-import { type ChipTint, IconChip } from "./icon-chip";
+import { IconChip } from "./icon-chip";
 
 /**
  * The white card every dashboard block sits in: header (title, optional
@@ -24,7 +24,6 @@ export function PanelHeader({
   title,
   titleId,
   icon: Icon,
-  tint,
   caption,
   actions,
   viewAllHref,
@@ -34,7 +33,6 @@ export function PanelHeader({
   title: React.ReactNode;
   titleId?: string;
   icon?: LucideIcon;
-  tint?: ChipTint;
   caption?: React.ReactNode;
   actions?: React.ReactNode;
   viewAllHref?: string;
@@ -44,7 +42,7 @@ export function PanelHeader({
   return (
     <header className={cn("flex items-center justify-between gap-3 px-5 pt-5 pb-3.5", className)}>
       <div className="flex min-w-0 items-center gap-2.5">
-        {Icon && <IconChip icon={Icon} tint={tint} />}
+        {Icon && <IconChip icon={Icon} />}
         <div className="min-w-0">
           <h2 id={titleId} className="truncate text-card-title">
             {title}

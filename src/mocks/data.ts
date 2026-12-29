@@ -19,7 +19,7 @@ export const demoUser: User = {
   phone_e164: "+256700000001",
   locale: "en-GB",
   timezone: null,
-  email_verified_at: "2026-01-12T09:00:00Z",
+  email_verified: true,
 };
 
 // ─── Organisations ──────────────────────────────────────────────────────────
@@ -203,6 +203,10 @@ export const accessByOrganisation: Record<string, WorkspaceAccess> = {
       "healthcare.billing.view",
       "healthcare.rota.view",
       "healthcare.patient.create",
+      "healthcare.patient.update",
+      "healthcare.patient.export",
+      "healthcare.clinical_info.view",
+      "healthcare.care_team.manage",
       "healthcare.appointment.create",
       "healthcare.visit.create",
       "healthcare.admission.create",
@@ -243,7 +247,7 @@ accessByOrganisation[kirabo.id] = {
     "documents.file.upload",
     "subscriptions.subscription.update",
     "integrations.connection.manage",
-    ...accessByOrganisation[kijani.id].permissions.filter((p) => p.startsWith("healthcare.")),
+    ...accessByOrganisation[kijani.id].permissions.filter((p) => p.startsWith("healthcare.") && p !== "healthcare.clinical_info.view"),
     "healthcare.home_visit.view",
     "healthcare.bedside_care.view",
     "healthcare.record.view",
@@ -368,7 +372,7 @@ export function businessOverview(branchId: string | null): BusinessOverview {
     business_date: new Date().toISOString().slice(0, 10),
     sales_today: { total: ugx(4826500), count: Math.round(37 * scale), same_day_last_week: ugx(4410000) },
     receivables: { outstanding: ugx(18740000), open_count: Math.round(12 * scale) || 1, overdue: ugx(5320000), overdue_count: Math.round(3 * scale) || 1 },
-    stock: { low_stock_count: Math.round(8 * scale) || 1, out_of_stock_count: Math.round(2 * scale), expiring_30d_count: Math.round(5 * scale) || 1 },
+    stock: { low_stock_count: Math.round(8 * scale) || 1, out_of_stock_count: Math.round(2 * scale), expiring_30d_count: Math.round(5 * scale) || 1, expired_count: 0 },
     attention: [
       { id: "a1", kind: "overdue_invoice", title: "Invoice INV-2026-0418 is 21 days overdue", detail: "Mbarara Wholesale Stores · UGX 2,140,000", severity: "high", due_at: null, target: "invoicing" },
       { id: "a2", kind: "out_of_stock", title: "2 products are out of stock", detail: `Maize flour 10 kg, Cooking oil 3 L${branchId ? "" : " · Jinja Road"}`, severity: "high", due_at: null, target: "inventory" },
@@ -396,14 +400,12 @@ export function businessOverview(branchId: string | null): BusinessOverview {
       { id: "st5", sku: "SP-BAR", name: "Laundry soap bar", on_hand: 26, reorder_level: 60, status: "low" },
     ],
     stock_alerts_total: Math.round(10 * scale) || 5,
-    recent_sales_total_today: Math.round(37 * scale),
     recent_sales: totals.map((t, i) => ({
       id: `s${i}`,
       reference: `RCT-${String(20931 - i).padStart(6, "0")}`,
       branch_name: branchName(i),
       occurred_at: new Date(Date.now() - (i * 23 + 4) * 6e4).toISOString(),
       payment_method: methods[i],
-      items_count: (i % 5) + 1,
       total: { amount: String(t), currency: "UGX" },
       status: i === 5 ? "refunded" : "completed",
     })),

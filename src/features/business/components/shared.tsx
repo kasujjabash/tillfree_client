@@ -61,12 +61,18 @@ export function LineItemsTable({
           </tr>
         </thead>
         <tbody>
-          {items.map((item) => (
-            <tr key={item.sku} className="border-t align-top">
+          {items.map((item, i) => (
+            <tr key={`${item.sku}-${i}`} className="border-t align-top">
               <td className="px-3 py-2">
                 <p className="font-medium">{item.name}</p>
                 <p className="text-meta text-muted-foreground tabular-nums">
-                  {formatNumber(item.quantity, ctx.format)} {unitLabel(item.quantity, item.unit)} × {formatMoney(item.unit_price, ctx.format)} · <span className="whitespace-nowrap">{item.sku}</span>
+                  {formatNumber(item.quantity, ctx.format)} {item.unit && unitLabel(item.quantity, item.unit)} × {formatMoney(item.unit_price, ctx.format)}
+                  {item.sku && (
+                    <>
+                      {" "}
+                      · <span className="whitespace-nowrap">{item.sku}</span>
+                    </>
+                  )}
                 </p>
               </td>
               <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">{formatMoney(item.total, ctx.format)}</td>

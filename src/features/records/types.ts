@@ -1,7 +1,6 @@
 import type { ColumnDef, SortingState, VisibilityState } from "@tanstack/react-table";
 import type { LucideIcon } from "lucide-react";
 
-import type { ChipTint } from "@/components/data-display/icon-chip";
 import type { FormatContext } from "@/lib/formatting";
 import type { Branch, Money, Organisation } from "@/types/api";
 
@@ -34,7 +33,6 @@ export interface StatConfig {
   key: string;
   label: string;
   icon: LucideIcon;
-  tint?: ChipTint;
   kind?: "number" | "money" | "percent";
   /** Small line under the value, computed from the whole summary. */
   detail?: (summary: RecordSummary, ctx: RecordContext) => React.ReactNode;
@@ -53,13 +51,23 @@ export interface ViewTabsConfig {
   options: { value: string | null; label: string }[];
 }
 
-export type FormFieldType = "text" | "email" | "tel" | "number" | "money" | "date" | "datetime-local" | "time" | "select" | "textarea";
+export type FormFieldType = "text" | "email" | "tel" | "number" | "money" | "date" | "datetime-local" | "time" | "select" | "textarea" | "custom";
+
+export interface FieldControl {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  invalid: boolean;
+  describedBy?: string;
+}
 
 export interface FormFieldConfig {
   name: string;
   label: string;
   type: FormFieldType;
   required?: boolean;
+  /** Shown when a required field is empty, instead of "Enter …". */
+  requiredMessage?: string;
   placeholder?: string;
   description?: string;
   /** For "select". "branches" lists the member's branches. */
@@ -68,6 +76,10 @@ export interface FormFieldConfig {
   min?: number;
   max?: number;
   defaultValue?: string;
+  /** Extra check on a filled-in value: the message to show, or undefined when it is fine. */
+  validate?: (value: string) => string | undefined;
+  /** For "custom": the control itself, e.g. a searchable picker. */
+  render?: (control: FieldControl) => React.ReactNode;
   /** Full width in the two-column form grid. */
   wide?: boolean;
 }
@@ -80,9 +92,13 @@ export interface CreateConfig {
   title: string;
   description?: string;
   fields: FormFieldConfig[];
+  /** A wider window, for a long form. */
+  wide?: boolean;
   submitLabel?: string;
   /** Toast after success. */
   success?: (record: unknown) => string;
+  /** Saved, but something needs attention: shown instead of the success toast. */
+  warning?: (record: unknown) => string | null | undefined;
 }
 
 export interface DetailSection<T> {
@@ -108,6 +124,8 @@ export interface RecordScreenConfig<T> {
   /** Plural noun for "Showing 1 to 25 of 140 {noun}". */
   noun: string;
   searchPlaceholder: string;
+  /** false hides the search box (default true). */
+  searchable?: boolean;
   getRowId?: (row: T) => string;
   columns: (ctx: RecordContext) => ColumnDef<T, unknown>[];
   /** Column id → API ordering field. Columns not listed are not sortable. */

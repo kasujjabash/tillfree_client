@@ -22,11 +22,18 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormAlert } from "@/features/authentication/components/auth-panel";
+import { isMockMode } from "@/config/env";
 import { useWorkspace } from "@/features/workspace/workspace-provider";
 import { describeError, isApiError } from "@/lib/api/errors";
 import { useInviteMember, useRoles } from "../api";
+import { TemporaryPasswordPanel } from "./temporary-password";
 
 const ALL = "__all__";
+
+const WAYS_IN = [
+  { value: "email", label: "Link by email", detail: "They open it and choose a password." },
+  { value: "password", label: "Temporary password", detail: "You give it to them yourself." },
+] as const;
 
 const schema = z.object({
   full_name: z.string().trim().min(2, "Enter the person's name.").max(150),
@@ -52,6 +59,8 @@ function InviteForm({ onDone }: { onDone: () => void }) {
   const { organisation, branches, allBranches, activeBranch } = useWorkspace();
   const roles = useRoles();
   const invite = useInviteMember();
+  const [access, setAccess] = useState<"email" | "password">("email");
+  const [invited, setInvited] = useState<{ id: string; name: string; email: string } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   // One key per attempt: a double-click or network retry can't send two invitations.
   // A definitive 4xx rejection rotates it, so the corrected resubmission isn't
@@ -75,7 +84,7 @@ function InviteForm({ onDone }: { onDone: () => void }) {
   async function onSubmit(values: Values) {
     setFormError(null);
     try {
-      await invite.mutateAsync({
+      const invitation = await invite.mutateAsync({
         idempotencyKey,
         input: {
           full_name: values.full_name,
@@ -85,6 +94,10 @@ function InviteForm({ onDone }: { onDone: () => void }) {
           message: values.message || undefined,
         },
       });
+      if (access === "password") {
+        setInvited({ id: invitation.id, name: values.full_name, email: values.email });
+        return;
+      }
       toast.success(`Invitation sent to ${values.email}`);
       onDone();
     } catch (error) {
@@ -103,12 +116,13 @@ function InviteForm({ onDone }: { onDone: () => void }) {
   }
 
   const submitting = form.formState.isSubmitting;
+  if (invited) return <TemporaryPasswordPanel {...invited} createNow onDone={onDone} />;
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <DialogHeader className="border-b px-5 py-4">
         <DialogTitle className="text-section-title">Invite to {organisation.name}</DialogTitle>
-        <DialogDescription>They&apos;ll get an email to set up their account. Invitations expire after 7 days.</DialogDescription>
+        <DialogDescription>They choose their own password the first time they come in. Invitations expire after 7 days.</DialogDescription>
       </DialogHeader>
 
       <FieldGroup className="gap-4 px-5 py-5">
@@ -207,6 +221,24 @@ function InviteForm({ onDone }: { onDone: () => void }) {
           )}
         />
 
+        <fieldset>
+          <legend className="mb-2 text-label">How will they get in?</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {WAYS_IN.map((way) => (
+              <label
+                key={way.value}
+                className="cursor-pointer rounded-lg border p-3 has-checked:border-primary has-checked:bg-primary-subtle has-focus-visible:ring-2 has-focus-visible:ring-ring/40"
+              >
+                <input type="radio" name="access" className="sr-only" checked={access === way.value} onChange={() => setAccess(way.value)} />
+                <span className="block text-label">{way.label}</span>
+                <span className="mt-0.5 block text-meta text-muted-foreground">{way.detail}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        {/* The server sends its own text; it takes no personal note yet. */}
+        {isMockMode && (
         <Controller
           name="message"
           control={form.control}
@@ -220,6 +252,7 @@ function InviteForm({ onDone }: { onDone: () => void }) {
             </Field>
           )}
         />
+        )}
       </FieldGroup>
 
       <DialogFooter className="mx-0 mb-0 px-5 py-3">
@@ -228,7 +261,7 @@ function InviteForm({ onDone }: { onDone: () => void }) {
         </Button>
         <Button type="submit" disabled={submitting}>
           {submitting && <Spinner size={16} className="text-current" />}
-          {submitting ? "Sending" : "Send invitation"}
+          {access === "password" ? "Invite and show password" : submitting ? "Sending" : "Send invitation"}
         </Button>
       </DialogFooter>
     </form>

@@ -1,5 +1,6 @@
 "use client";
 
+import { IconChip } from "@/components/data-display/icon-chip";
 import { ArrowDownLeft, ArrowUpRight, FileSpreadsheet, Landmark, Percent, PieChart, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { useState } from "react";
 
@@ -186,7 +187,6 @@ function KeyFigures({ d, loading, comparison }: { d: FinanceSummary | undefined;
       <StatCard
         label="Income"
         icon={TrendingUp}
-        tint="blue"
         loading={loading}
         value={t && formatMoney(t.income, format)}
         trend={incomeChange == null ? null : { percent: incomeChange, good: incomeChange >= 0, comparison }}
@@ -195,7 +195,6 @@ function KeyFigures({ d, loading, comparison }: { d: FinanceSummary | undefined;
       <StatCard
         label="Expenses"
         icon={Wallet}
-        tint="amber"
         loading={loading}
         value={t && formatMoney(t.expenses, format)}
         trend={expenseChange == null ? null : { percent: expenseChange, good: expenseChange <= 0, comparison }}
@@ -204,16 +203,14 @@ function KeyFigures({ d, loading, comparison }: { d: FinanceSummary | undefined;
       <StatCard
         label={isLoss ? "Net loss" : "Net profit"}
         icon={isLoss ? TrendingDown : TrendingUp}
-        tint={isLoss ? "red" : "green"}
         loading={loading}
-        value={t && <span className={cn(isLoss && "text-destructive")}>{formatMoney(t.net, format)}</span>}
+        value={t && formatMoney(t.net, format)}
         trend={netChange == null ? null : { percent: netChange, good: netChange >= 0, comparison }}
         detail={t && `Previous period: ${formatMoney(t.net_previous, format, { compact: true })}`}
       />
       <StatCard
         label="Profit margin"
         icon={Percent}
-        tint="violet"
         loading={loading}
         value={margin === null ? "—" : <span className={cn(margin < 0 && "text-destructive")}>{margin.toFixed(1)}%</span>}
         detail={marginPrev === null ? "Net result as a share of income" : `Previous period: ${marginPrev.toFixed(1)}%`}
@@ -440,9 +437,7 @@ function Balance({
 }) {
   return (
     <div className="flex items-start gap-3 rounded-lg border p-3.5">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground" aria-hidden>
-        <Icon className="size-4" />
-      </span>
+      <IconChip icon={Icon} />
       <div className="min-w-0 flex-1">
         <p className="text-label text-muted-foreground">{label}</p>
         {loading ? (

@@ -83,10 +83,10 @@ const config: RecordScreenConfig<Visit> = {
     ],
   },
   stats: [
-    { key: "waiting_now", label: "Waiting now", icon: Hourglass, tint: "amber", detail: (s) => `${s.urgent_waiting ?? 0} urgent · longest ${formatWait(Number(s.longest_wait ?? 0))}` },
-    { key: "with_clinician", label: "With a clinician", icon: Stethoscope, tint: "blue", detail: () => "Being seen now" },
-    { key: "seen_today", label: "Seen today", icon: UserCheck, tint: "green", detail: (s) => `Of ${s.arrived_today ?? 0} arrivals today` },
-    { key: "average_wait", label: "Average wait, minutes", icon: Clock, tint: "violet", detail: () => "Arrival to clinician, today" },
+    { key: "waiting_now", label: "Waiting now", icon: Hourglass, detail: (s) => `${s.urgent_waiting ?? 0} urgent · longest ${formatWait(Number(s.longest_wait ?? 0))}` },
+    { key: "with_clinician", label: "With a clinician", icon: Stethoscope, detail: () => "Being seen now" },
+    { key: "seen_today", label: "Seen today", icon: UserCheck, detail: (s) => `Of ${s.arrived_today ?? 0} arrivals today` },
+    { key: "average_wait", label: "Average wait, minutes", icon: Clock, detail: () => "Arrival to clinician, today" },
   ],
   columns: (ctx) => [
     {

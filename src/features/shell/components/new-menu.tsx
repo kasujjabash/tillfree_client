@@ -15,13 +15,13 @@ import { ALL_NAV_ITEMS, canSee } from "@/config/navigation";
 import { useWorkspace } from "@/features/workspace/workspace-provider";
 
 /** Quick-create actions, each tied to the destination that owns it. */
-const ACTIONS: { label: string; target: string }[] = [
+const ACTIONS: { label: string; target: string; path?: string; permission?: string }[] = [
   { label: "New sale", target: "sales" },
   { label: "New invoice", target: "invoicing" },
   { label: "Add product", target: "products" },
   { label: "Record expense", target: "expenses" },
   { label: "Raise purchase order", target: "procurement" },
-  { label: "Register patient", target: "patients" },
+  { label: "Register patient", target: "patients", path: "healthcare/patients/new", permission: "healthcare.patient.create" },
   { label: "Book appointment", target: "appointments" },
   { label: "Admit patient", target: "inpatients" },
   { label: "Invite person", target: "people" },
@@ -32,10 +32,10 @@ export function NewMenu() {
   const { href, permissions, modules, organisation } = useWorkspace();
   const items = ACTIONS.flatMap((a) => {
     const nav = ALL_NAV_ITEMS.find((n) => n.id === a.target);
-    if (!nav || !canSee(nav, { permissions, modules })) return [];
+    if (!nav || !canSee(nav, { permissions, modules }) || (a.permission && !permissions.has(a.permission))) return [];
     const industry = nav.section === "business" || nav.section === "healthcare" ? nav.section : null;
     if (industry && !organisation.industries.includes(industry)) return [];
-    return [{ ...a, icon: nav.icon, path: nav.path }];
+    return [{ ...a, icon: nav.icon, path: a.path ?? nav.path }];
   });
   if (items.length === 0) return null;
 

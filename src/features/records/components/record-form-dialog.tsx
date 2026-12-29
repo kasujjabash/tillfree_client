@@ -25,7 +25,7 @@ function buildSchema(fields: FormFieldConfig[]) {
   const shape: Record<string, z.ZodType<string, string>> = {};
   for (const f of fields) {
     let s = z.string().trim();
-    if (f.required) s = s.min(1, `${f.type === "select" ? "Choose" : "Enter"} ${f.label.toLowerCase()}.`);
+    if (f.required) s = s.min(1, f.requiredMessage ?? `${f.type === "select" || f.type === "custom" ? "Choose" : "Enter"} ${f.label.toLowerCase()}.`);
     let v: z.ZodType<string, string> = s;
     if (f.type === "email") v = s.refine((x) => !x || z.email().safeParse(x).success, "Enter a valid email address.");
     if (f.type === "tel") v = s.refine((x) => !x || /^\+?[0-9 ()-]{7,20}$/.test(x), "Enter a valid phone number.");
@@ -39,6 +39,13 @@ function buildSchema(fields: FormFieldConfig[]) {
         return true;
       }, f.min !== undefined ? `Enter a number of at least ${f.min}${f.max !== undefined ? ` and at most ${f.max}` : ""}.` : "Enter a number.");
     }
+    const { validate } = f;
+    if (validate) {
+      v = s.superRefine((x, ctx) => {
+        const message = x ? validate(x) : undefined;
+        if (message) ctx.addIssue({ code: "custom", message });
+      });
+    }
     shape[f.name] = v;
   }
   return z.object(shape) as unknown as z.ZodType<Record<string, string>, Record<string, string>>;
@@ -49,23 +56,25 @@ export function RecordFormDialog({
   config,
   open,
   onOpenChange,
+  onSaved,
 }: {
   endpoint: string;
   config: CreateConfig;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onSaved?: () => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto p-0 sm:max-w-[560px]">
+      <DialogContent className={cn("max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto p-0", config.wide ? "sm:max-w-[720px]" : "sm:max-w-[560px]")}>
         {/* Remount per opening: fresh values and a fresh idempotency key. */}
-        {open && <RecordForm endpoint={endpoint} config={config} onDone={() => onOpenChange(false)} />}
+        {open && <RecordForm endpoint={endpoint} config={config} onDone={() => onOpenChange(false)} onSaved={onSaved} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function RecordForm({ endpoint, config, onDone }: { endpoint: string; config: CreateConfig; onDone: () => void }) {
+function RecordForm({ endpoint, config, onDone, onSaved }: { endpoint: string; config: CreateConfig; onDone: () => void; onSaved?: () => void }) {
   const { branches, activeBranch, organisation } = useWorkspace();
   const create = useCreateRecord<unknown>(endpoint);
   const [formError, setFormError] = useState<string | null>(null);
@@ -95,8 +104,11 @@ function RecordForm({ endpoint, config, onDone }: { endpoint: string; config: Cr
     }
     try {
       const record = await create.mutateAsync({ input, idempotencyKey });
-      toast.success(config.success ? config.success(record) : "Saved");
+      const warning = config.warning?.(record);
+      if (warning) toast.warning(warning, { duration: 10_000 });
+      else toast.success(config.success ? config.success(record) : "Saved");
       onDone();
+      onSaved?.();
     } catch (error) {
       if (isApiError(error) && error.status < 500) setIdempotencyKey(crypto.randomUUID());
       if (isApiError(error) && error.fieldErrors.length) {
@@ -139,7 +151,9 @@ function RecordForm({ endpoint, config, onDone }: { endpoint: string; config: Cr
                     {f.label}
                     {!f.required && <span className="font-normal text-muted-foreground">(optional)</span>}
                   </FieldLabel>
-                  {f.type === "select" ? (
+                  {f.type === "custom" ? (
+                    f.render?.({ id, value: field.value, onChange: field.onChange, invalid: !!fieldState.error, describedBy })
+                  ) : f.type === "select" ? (
                     <Select value={field.value} onValueChange={field.onChange}>
                       <SelectTrigger id={id} className="w-full" aria-invalid={!!fieldState.error} aria-describedby={describedBy}>
                         <SelectValue placeholder={f.placeholder ?? "Choose…"} />

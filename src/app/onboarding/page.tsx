@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { ResumeSetup } from "@/features/onboarding/components/resume-setup";
 
 export default function OnboardingIndex() {
-  redirect("/onboarding/organisation");
+  return <ResumeSetup />;
 }

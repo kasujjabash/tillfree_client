@@ -10,7 +10,6 @@ import type { Admission } from "@/features/healthcare/components/inpatients-scre
 import type { ImagingRequest } from "@/features/healthcare/components/imaging-screen";
 import type { LabRequest } from "@/features/healthcare/components/laboratory-screen";
 import type { Visit } from "@/features/healthcare/components/outpatients-screen";
-import type { Patient } from "@/features/healthcare/components/patients-screen";
 import type { Bill } from "@/features/healthcare/components/billing-screen";
 import type { Prescription } from "@/features/healthcare/components/pharmacy-screen";
 import type { Shift } from "@/features/healthcare/components/rota-screen";
@@ -33,9 +32,11 @@ import {
   type StaffRole,
   WARDS,
 } from "@/features/healthcare/reference";
+import type { PatientInput, PatientRecord } from "@/features/healthcare/patients";
 import type { Money } from "@/types/api";
 import { between, KIJANI_BRANCHES, KIJANI_ID, perOrg, personName, pick, type Rand, seeded, sumMoney, ugPhone, ugx, weighted } from "./helpers";
 import type { CreateContext, MockResource } from "./index";
+import { applyPatientInput } from "./patients";
 
 // ─── Time helpers (Kampala, UTC+3) ─────────────────────────────────────────
 
@@ -84,11 +85,13 @@ const newId = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8)}`
 
 const FEMALE = new Set(["Grace", "Sarah", "Ruth", "Esther", "Faith", "Joan", "Mercy", "Rebecca", "Agnes", "Lillian", "Doreen", "Winnie", "Brenda", "Christine", "Juliet", "Sharon", "Prossy", "Harriet", "Annet", "Phiona"]);
 const sexOf = (name: string): PatientRef["sex"] => (FEMALE.has(name.split(" ")[0]) ? "female" : "male");
-const INSURER_PREFIX: Record<string, string> = { "Jubilee Health": "JHI", AAR: "AAR", "UAP Old Mutual": "UAP", Prudential: "PRU", Sanlam: "SAN", "ICEA LION": "ICL" };
 
-const BASE_PATIENTS: Patient[] = (() => {
+/** The sample bills and visits also need to know who pays. */
+type SamplePatient = PatientRecord & { payer: string };
+
+const BASE_PATIENTS: SamplePatient[] = (() => {
   const rand = seeded(701);
-  const rows: Patient[] = [];
+  const rows: SamplePatient[] = [];
   for (let i = 0; i < 248; i++) {
     const name = personName(i, 3);
     const sex = sexOf(name);
@@ -107,17 +110,27 @@ const BASE_PATIENTS: Patient[] = (() => {
       date_of_birth: dob,
       age,
       phone_e164: age >= 16 && rand() < 0.94 ? ugPhone(rand) : null,
-      district: weighted(rand, DISTRICTS.map((d, k) => [d, k < 3 ? 10 : 1] as const)),
+      email: rand() < 0.5 ? `${name.toLowerCase().replace(" ", ".")}@example.com` : null,
+      address: `Plot ${between(rand, 2, 90)}, ${weighted(rand, DISTRICTS.map((d, k) => [d, k < 3 ? 10 : 1] as const))}`,
+      preferred_language: pick(rand, ["Luganda", "English", "Luganda, English", "Runyankole"]),
+      clinical_info: null,
+      has_clinical_info: false,
+      home_care: false,
       next_of_kin: { name: kin, relationship: age < 18 ? pick(rand, ["Parent", "Guardian"]) : pick(rand, RELATIONSHIPS), phone_e164: ugPhone(rand) },
       payer,
-      insurance_number: payer === CASH ? null : `${INSURER_PREFIX[payer]}-${between(rand, 100000, 999999)}`,
       branch: siteFor(rand, 0.76),
       status: lastVisitDays > 365 ? "inactive" : "active",
-      visits_count: lastVisitDays > 365 ? between(rand, 1, 4) : between(rand, 1, 26),
       last_visit_at: new Date(Date.now() - lastVisitDays * DAY - rand() * 8 * HOUR).toISOString(),
       registered_at: new Date(Date.now() - registeredDays * DAY - rand() * 8 * HOUR).toISOString(),
     });
   }
+  rows.forEach((p, k) => {
+    p.home_care = p.status === "active" && k % 11 === 3;
+    if (p.home_care || k % 9 === 0) {
+      p.clinical_info = pick(rand, ["Allergic to penicillin.", "Fall risk. Needs help on the stairs.", "Uses a wheelchair; ground-floor visits only."]);
+      p.has_clinical_info = true;
+    }
+  });
   rows.sort((a, b) => a.registered_at.localeCompare(b.registered_at));
   rows.forEach((p, k) => {
     p.number = `KMC-${String(1021 + k * 3).padStart(6, "0")}`;
@@ -126,15 +139,17 @@ const BASE_PATIENTS: Patient[] = (() => {
   return rows.reverse();
 })();
 
-const toRef = (p: Patient): PatientRef => ({ id: p.id, number: p.number, name: p.name, sex: p.sex, age: p.age });
+const toRef = (p: PatientRecord): PatientRef => ({ id: p.id, number: p.number, name: p.name, sex: p.sex, age: p.age });
 const REFS = BASE_PATIENTS.map(toRef);
+/** Every sample patient has an age. */
+const ageOf = (p: { age: number | null }) => p.age ?? 0;
 const POOLS = {
   any: REFS,
-  adults: REFS.filter((p) => p.age >= 18),
-  men: REFS.filter((p) => p.sex === "male" && p.age >= 18),
-  women: REFS.filter((p) => p.sex === "female" && p.age >= 18),
-  mothers: REFS.filter((p) => p.sex === "female" && p.age >= 18 && p.age <= 45),
-  children: REFS.filter((p) => p.age < 13),
+  adults: REFS.filter((p) => ageOf(p) >= 18),
+  men: REFS.filter((p) => p.sex === "male" && ageOf(p) >= 18),
+  women: REFS.filter((p) => p.sex === "female" && ageOf(p) >= 18),
+  mothers: REFS.filter((p) => p.sex === "female" && ageOf(p) >= 18 && ageOf(p) <= 45),
+  children: REFS.filter((p) => ageOf(p) < 13),
 };
 function patientFor(rand: Rand, clinic?: string): PatientRef {
   if (clinic === "Antenatal" || clinic === "Maternity") return pick(rand, POOLS.mothers);
@@ -143,7 +158,7 @@ function patientFor(rand: Rand, clinic?: string): PatientRef {
   return pick(rand, POOLS.any);
 }
 
-const patients = perOrg<Patient>((orgId) => (orgId === KIJANI_ID ? [...BASE_PATIENTS] : undefined));
+const patients = perOrg<SamplePatient>((orgId) => (orgId === KIJANI_ID ? [...BASE_PATIENTS] : undefined));
 
 /** Finds a registered patient by number or full name (case-insensitive). */
 function findPatient(orgId: string, text: unknown): PatientRef | null {
@@ -155,78 +170,52 @@ function findPatient(orgId: string, text: unknown): PatientRef | null {
 }
 const unknownPatient = () => invalid("patient", "No patient matches this name or number. Register the patient first.", "not_found");
 
-const PATIENT_AGE_GROUP = (p: Patient) => (p.age < 5 ? "under_5" : p.age < 18 ? "5_17" : p.age < 60 ? "18_59" : "60_plus");
-
-const patientResource: MockResource<Patient> = {
+const patientResource: MockResource<SamplePatient> = {
   endpoint: "/healthcare/patients/",
   module: "healthcare.patients",
   permission: "healthcare.patient.read",
   createPermission: "healthcare.patient.create",
   data: patients,
-  search: (p) => [p.name, p.number, p.phone_e164, p.insurance_number, p.next_of_kin?.name],
+  search: (p) => [p.name, p.number, p.phone_e164],
   filters: {
     sex: (p) => p.sex,
-    age_group: PATIENT_AGE_GROUP,
-    payer: (p) => p.payer,
-    payer_type: (p) => (p.payer === CASH ? "cash" : "insurance"),
-    status: (p) => p.status,
+    status: (p) => (p.home_care ? ["active", "home_care"] : p.status),
   },
-  sort: {
-    name: (p) => p.name,
-    number: (p) => p.number,
-    age: (p) => p.age,
-    last_visit_at: (p) => p.last_visit_at,
-    registered_at: (p) => p.registered_at,
+  where: (p, q) => {
+    const day = kampalaDay(p.registered_at);
+    return day >= (q.get("registered_from") ?? "") && day <= (q.get("registered_to") ?? "9999");
   },
   branch: (p) => p.branch?.id,
-  summary: (rows) => {
-    const monthStart = `${today().slice(0, 8)}01`;
-    const insured = rows.filter((p) => p.payer !== CASH).length;
-    return {
-      total: rows.length,
-      active: rows.filter((p) => p.status === "active").length,
-      new_this_month: rows.filter((p) => kampalaDay(p.registered_at) >= monthStart).length,
-      seen_30d: rows.filter((p) => p.last_visit_at && Date.now() - new Date(p.last_visit_at).getTime() <= 30 * DAY).length,
-      insured_percent: rows.length ? (insured / rows.length) * 100 : 0,
-      insured,
-    };
-  },
-  create: (input, ctx) => {
+  create: (raw, ctx) => {
+    const input = raw as PatientInput;
     const list = patients(ctx.orgId) ?? [];
-    const name = str(input.name).replace(/\s+/g, " ");
-    if (name.split(" ").length < 2) return invalid("name", "Enter the patient's first and last name.");
-    const dob = str(input.date_of_birth);
-    const born = kampalaInput(dob);
-    if (Number.isNaN(born.getTime()) || born.getTime() > Date.now()) return invalid("date_of_birth", "Enter a date of birth that is not in the future.");
-    const age = Math.floor((Date.now() - born.getTime()) / (365.25 * DAY));
-    if (age > 120) return invalid("date_of_birth", "Check the year of birth.");
-    const payer = str(input.payer) || CASH;
-    if (payer !== CASH && !str(input.insurance_number)) return invalid("insurance_number", `Enter the ${payer} membership number.`, "required");
-    const dup = list.find((p) => p.name.toLowerCase() === name.toLowerCase() && p.date_of_birth === dob);
+    const name = str(input.name);
+    const dup = list.find((p) => p.name.toLowerCase() === name.toLowerCase() && p.date_of_birth === input.date_of_birth);
     if (dup) return invalid("name", `This patient is already registered as ${dup.number}.`, "unique");
-    const max = Math.max(...list.map((p) => Number(p.number.slice(4))));
-    const number = `KMC-${String(max + 3).padStart(6, "0")}`;
-    const kinName = str(input.next_of_kin_name);
-    return {
-      record: {
-        id: `pat-${max + 3}`,
-        number,
-        name,
-        sex: input.sex === "male" ? "male" : "female",
-        date_of_birth: dob,
-        age,
-        phone_e164: str(input.phone_e164) || null,
-        district: str(input.district) || "Kampala",
-        next_of_kin: kinName ? { name: kinName, relationship: str(input.next_of_kin_relationship) || "Relative", phone_e164: str(input.next_of_kin_phone) || null } : null,
-        payer,
-        insurance_number: payer === CASH ? null : str(input.insurance_number),
-        branch: branchFrom(ctx, input.branch_id),
-        status: "active",
-        visits_count: 0,
-        last_visit_at: null,
-        registered_at: new Date().toISOString(),
-      },
+    const next = Math.max(1018, ...list.map((p) => Number(p.number.slice(4)))) + 3;
+    const record: SamplePatient = {
+      id: `pat-${next}`,
+      number: `KMC-${String(next).padStart(6, "0")}`,
+      name,
+      sex: "unknown",
+      date_of_birth: null,
+      age: null,
+      phone_e164: null,
+      email: null,
+      address: "",
+      preferred_language: "",
+      clinical_info: null,
+      has_clinical_info: false,
+      next_of_kin: null,
+      branch: branchFrom(ctx, input.branch_id),
+      status: "active",
+      home_care: false,
+      last_visit_at: null,
+      registered_at: new Date().toISOString(),
+      payer: CASH,
     };
+    applyPatientInput(record, input, ctx.access.branches);
+    return { record };
   },
 };
 

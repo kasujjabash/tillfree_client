@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Panel } from "@/components/data-display/panel";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/features/workspace/workspace-provider";
+import { isApiError } from "@/lib/api/errors";
 import { formatTime } from "@/lib/formatting";
 import { cn } from "@/lib/utils";
 import { useCareCalendar } from "../../api";
@@ -133,7 +134,7 @@ export function CareCalendar({ today }: { today: string }) {
             </p>
             {query.isPending || items.length === 0 ? (
               <p className="py-1.5 text-meta text-sidebar-foreground">
-                {query.isPending ? "Loading…" : query.isError ? "The calendar couldn't be loaded." : "Nothing booked."}
+                {query.isPending ? "Loading…" : isApiError(query.error) && ["mfa_required", "email_code_required"].includes(query.error.code) ? "Bookings show after you verify it's you." : query.isError ? "The calendar couldn't be loaded." : "Nothing booked."}
               </p>
             ) : (
               <ul className="mt-1.5 space-y-1.5">

@@ -2,9 +2,11 @@
 
 import { Archive, Boxes, Package, PackageX, Percent } from "lucide-react";
 
+import { isMockMode } from "@/config/env";
 import { StatusBadge, type StatusTone } from "@/components/feedback/status-badge";
 import { SortableHeader } from "@/components/tables/data-table-controls";
 import { RecordsScreen } from "@/features/records/components/records-screen";
+import { forLive } from "@/features/records/for-live";
 import type { RecordScreenConfig } from "@/features/records/types";
 import { formatDate, formatMoney, formatNumber } from "@/lib/formatting";
 import type { Money } from "@/types/api";
@@ -61,7 +63,7 @@ const STATUS: Record<Product["status"], { label: string; tone: StatusTone }> = {
 };
 
 const KIND: Record<Product["kind"], string> = { product: "Product", service: "Service" };
-const VAT: Record<Product["vat"], string> = { standard: "VAT 18%", exempt: "VAT exempt" };
+const VAT: Record<Product["vat"], string> = { standard: "VAT 18%", exempt: isMockMode ? "VAT exempt" : "Zero-rated (0%)" };
 
 function stockState(p: Product): { label: string; tone: StatusTone } | null {
   if (p.stock_on_hand === null) return null;
@@ -87,10 +89,10 @@ const config: RecordScreenConfig<Product> = {
   ],
   tabs: { key: "kind", options: [{ value: null, label: "Everything" }, { value: "product", label: "Products" }, { value: "service", label: "Services" }] },
   stats: [
-    { key: "active", label: "Items on sale", icon: Package, tint: "blue", detail: (s) => `${count(s.products, "product")} · ${count(s.services, "service")}` },
-    { key: "stock_value", label: "Stock value", icon: Boxes, tint: "sky", detail: () => "At cost, all branches" },
-    { key: "low_stock", label: "Low or out of stock", icon: PackageX, tint: "red", detail: (s) => `${s.out_of_stock ?? 0} out of stock` },
-    { key: "avg_margin", label: "Average margin", icon: Percent, tint: "violet", kind: "percent", detail: () => "On the selling price" },
+    { key: "active", label: "Items on sale", icon: Package, detail: (s) => `${count(s.products, "product")} · ${count(s.services, "service")}` },
+    { key: "stock_value", label: "Stock value", icon: Boxes, detail: () => "At cost, all branches" },
+    { key: "low_stock", label: "Low or out of stock", icon: PackageX, detail: (s) => `${s.out_of_stock ?? 0} out of stock` },
+    { key: "avg_margin", label: "Average margin", icon: Percent, kind: "percent", detail: () => "On the selling price" },
   ],
   columns: (ctx) => [
     {
@@ -243,6 +245,36 @@ const config: RecordScreenConfig<Product> = {
   emptyDescription: "Add what you sell so you can record sales, send invoices and track stock.",
 };
 
+const screen = forLive(config, {
+  without: { columns: ["category", "margin", "updated_at"], fields: ["category", "cost"] },
+  config: { defaultColumnVisibility: {} },
+  detail: {
+    subtitle: (p) => p.sku || KIND[p.kind],
+    sections: (p, ctx) => [
+      {
+        title: "Pricing",
+        items: [
+          { label: "Selling price", value: `${formatMoney(p.price, ctx.format)} per ${p.unit}` },
+          { label: "VAT", value: VAT[p.vat] },
+          { label: "Type", value: KIND[p.kind] },
+          { label: "Barcode", value: p.barcode ?? "—" },
+        ],
+      },
+      ...(p.stock_on_hand === null
+        ? []
+        : [
+            {
+              title: "Stock",
+              items: [
+                { label: "In stock, all branches", value: `${formatNumber(p.stock_on_hand, ctx.format)} ${unitLabel(p.stock_on_hand, p.unit)}` },
+                { label: "Reorder level", value: p.reorder_level === null ? "Not set" : formatNumber(p.reorder_level, ctx.format) },
+              ],
+            },
+          ]),
+    ],
+  },
+});
+
 export function ProductsScreen() {
-  return <RecordsScreen config={config} />;
+  return <RecordsScreen config={screen} />;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { IconChip } from "@/components/data-display/icon-chip";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import { CalendarClock, Check, CreditCard, Download, Receipt, Smartphone, Sparkles } from "lucide-react";
 import { RadioGroup } from "radix-ui";
@@ -150,7 +151,7 @@ function Meter({ label, used, limit, unit }: { label: string; used: number; limi
           aria-valuetext={`${usedText} of ${formatNumber(limit, format)} used`}
           className="mt-2 h-2 overflow-hidden rounded-full bg-muted"
         >
-          <div className={cn("h-full rounded-full", tone)} style={{ width: `${pct}%` }} />
+          <div className={cn("h-full animate-grow-w rounded-full", tone)} style={{ width: `${pct}%` }} />
         </div>
       )}
       {limit !== null && pct >= 90 && <p className="mt-1 text-meta text-destructive">Almost at your limit.</p>}
@@ -201,9 +202,7 @@ function PaymentCard({ sub, canUpdate }: { sub: Subscription | undefined; canUpd
           <Skeleton className="h-12 w-72 max-w-full" />
         ) : pm ? (
           <div className="flex items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-yellow-subtle text-foreground" aria-hidden>
-              <Icon className="size-[18px]" />
-            </span>
+            <IconChip icon={Icon} size="md" />
             <div className="min-w-0">
               <p className="font-medium">{pm.provider}</p>
               <p className="truncate text-meta text-muted-foreground">

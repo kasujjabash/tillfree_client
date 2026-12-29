@@ -1,5 +1,6 @@
 "use client";
 
+import { IconChip } from "@/components/data-display/icon-chip";
 import { ArrowRight, Banknote, ChartColumn, ClipboardPlus, Package, Receipt, Search, ShoppingCart, Table2, Users, UserRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -12,14 +13,14 @@ import { useWorkspace } from "@/features/workspace/workspace-provider";
 import type { Industry } from "@/types/api";
 import { REPORT_AREAS, REPORTS, type ReportArea } from "../catalogue";
 
-export const AREA_ICON: Record<ReportArea, { icon: LucideIcon; className: string }> = {
-  sales: { icon: ShoppingCart, className: "bg-primary-subtle text-primary" },
-  finance: { icon: Banknote, className: "bg-success-subtle text-success" },
-  stock: { icon: Package, className: "bg-warning-subtle text-warning" },
-  people: { icon: Users, className: "bg-violet-subtle text-violet" },
-  patients: { icon: UserRound, className: "bg-primary-subtle text-primary" },
-  clinical: { icon: ClipboardPlus, className: "bg-medical-subtle text-medical" },
-  billing: { icon: Receipt, className: "bg-brand-yellow-subtle text-foreground" },
+export const AREA_ICON: Record<ReportArea, LucideIcon> = {
+  sales: ShoppingCart,
+  finance: Banknote,
+  stock: Package,
+  people: Users,
+  patients: UserRound,
+  clinical: ClipboardPlus,
+  billing: Receipt,
 };
 
 /** The organisation's primary industry decides which reports apply. */
@@ -55,8 +56,6 @@ export function ReportsScreen() {
       ) : (
         <div className="flex flex-col gap-8">
           {areas.map((area) => {
-            const look = AREA_ICON[area.key];
-            const Icon = look.icon;
             return (
               <section key={area.key} aria-labelledby={`area-${area.key}`}>
                 <SectionHeader id={`area-${area.key}`} title={area.label} description={area.description} />
@@ -70,9 +69,7 @@ export function ReportsScreen() {
                         className="group/report flex min-w-0 flex-col rounded-xl bg-surface p-5 shadow-card transition-[border-color,box-shadow] outline-none hover:shadow-[var(--shadow-popover)] focus-visible:ring-3 focus-visible:ring-ring/50"
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${look.className}`} aria-hidden>
-                            <Icon className="size-4" />
-                          </span>
+                          <IconChip icon={AREA_ICON[area.key]} />
                           <span className="inline-flex items-center gap-1 text-meta text-muted-foreground">
                             {r.shape === "chart" ? <ChartColumn className="size-3.5" aria-hidden /> : <Table2 className="size-3.5" aria-hidden />}
                             {r.shape === "chart" ? "Chart and table" : "Table"}

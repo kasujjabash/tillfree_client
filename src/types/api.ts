@@ -26,6 +26,8 @@ export interface Paginated<T> {
   results: T[];
   next: string | null;
   previous: string | null;
+  /** The list isn't counted: `count` is what is known so far and there is more after it. */
+  more?: boolean;
 }
 
 /** Cursor-paginated collection (default page size 25, max 100). Used for feeds and small lookups. */
@@ -46,7 +48,7 @@ export interface User {
   phone_e164: string | null;
   locale: string;
   timezone: string | null;
-  email_verified_at: Timestamp | null;
+  email_verified: boolean;
 }
 
 export interface OrganisationSummary {

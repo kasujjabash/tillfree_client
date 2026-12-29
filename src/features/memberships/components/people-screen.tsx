@@ -1,7 +1,7 @@
 "use client";
 
 import type { ColumnDef, SortingState, VisibilityState } from "@tanstack/react-table";
-import { Copy, MoreHorizontal, UserMinus, UserPlus, UserRoundCheck, Users } from "lucide-react";
+import { Copy, KeyRound, MoreHorizontal, Send, ShieldCheck, UserMinus, UserPlus, UserRoundCheck, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -29,14 +29,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { isMockMode } from "@/config/env";
 import { useWorkspace } from "@/features/workspace/workspace-provider";
 import { usePagination } from "@/hooks/use-pagination";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { isApiError } from "@/lib/api/errors";
 import { formatDate, formatRelative, initials } from "@/lib/formatting";
-import { useMembers, useRoles, useSetMemberStatus } from "../api";
+import { useMembers, useResendInvitation, useRoles, useSetMemberStatus } from "../api";
 import type { Member, MemberStatus } from "../types";
 import { InviteMemberDialog } from "./invite-member-dialog";
+import { MemberRolesDialog } from "./member-roles-dialog";
+import { TemporaryPasswordDialog } from "./temporary-password";
 
 
 const STATUS: Record<MemberStatus, { label: string; tone: StatusTone }> = {
@@ -60,11 +63,15 @@ export function PeopleScreen() {
   const canInvite = can("organisations.membership.invite");
   const canUpdate = can("organisations.membership.update");
 
+  const canAssign = can("access.role.assign");
+  const [editing, setEditing] = useState<Member | null>(null);
+  const [passwordFor, setPasswordFor] = useState<Member | null>(null);
+
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<string[]>([]);
   const [role, setRole] = useState<string[]>([]);
   const [sorting, setSorting] = useState<SortingState>([{ id: "name", desc: false }]);
-  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({ joined_at: false });
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(isMockMode ? { joined_at: false } : { last_active_at: false });
   const [inviteOpen, setInviteOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
 
@@ -120,6 +127,8 @@ export function PeopleScreen() {
       },
       {
         id: "last_active_at",
+        // The server doesn't report it yet.
+        enableHiding: isMockMode,
         meta: { label: "Last active" },
         size: 140,
         header: ({ column }) => <SortableHeader column={column} title="Last active" />,
@@ -150,10 +159,10 @@ export function PeopleScreen() {
         enableHiding: false,
         enableSorting: false,
         header: () => <span className="sr-only">Actions</span>,
-        cell: ({ row }) => <RowActions member={row.original} canUpdate={canUpdate} onConfirm={setConfirm} />,
+        cell: ({ row }) => <RowActions member={row.original} canUpdate={canUpdate} onConfirm={setConfirm} onRoles={canAssign ? setEditing : undefined} onPassword={canInvite ? setPasswordFor : undefined} />,
       },
     ],
-    [format, canUpdate],
+    [format, canUpdate, canAssign, canInvite],
   );
 
   const data = members.data?.results;
@@ -288,12 +297,14 @@ export function PeopleScreen() {
                 <span className="truncate text-meta text-muted-foreground">{roleSummary(m)}</span>
               </div>
             </div>
-            <RowActions member={m} canUpdate={canUpdate} onConfirm={setConfirm} />
+            <RowActions member={m} canUpdate={canUpdate} onConfirm={setConfirm} onRoles={canAssign ? setEditing : undefined} onPassword={canInvite ? setPasswordFor : undefined} />
           </div>
         )}
       />
 
       <InviteMemberDialog open={inviteOpen} onOpenChange={setInviteOpen} />
+      <TemporaryPasswordDialog member={passwordFor} onClose={() => setPasswordFor(null)} />
+      <MemberRolesDialog member={editing} onClose={() => setEditing(null)} />
 
       <AlertDialog open={confirm !== null} onOpenChange={(o) => !o && setConfirm(null)}>
         {confirm && (
@@ -367,11 +378,18 @@ function RowActions({
   member,
   canUpdate,
   onConfirm,
+  onRoles,
+  onPassword,
 }: {
   member: Member;
   canUpdate: boolean;
   onConfirm: (c: Confirm) => void;
+  /** Left out for people who can't give roles. */
+  onRoles?: (m: Member) => void;
+  /** Left out for people who can't invite. */
+  onPassword?: (m: Member) => void;
 }) {
+  const resend = useResendInvitation();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -379,7 +397,7 @@ function RowActions({
           <MoreHorizontal aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
+      <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuItem
           onSelect={() => {
             navigator.clipboard
@@ -391,6 +409,24 @@ function RowActions({
           <Copy aria-hidden />
           Copy email
         </DropdownMenuItem>
+        {onRoles && member.status === "active" && (
+          <DropdownMenuItem onSelect={() => onRoles(member)}>
+            <ShieldCheck aria-hidden />
+            Change roles
+          </DropdownMenuItem>
+        )}
+        {onPassword && member.status === "invited" && (
+          <>
+            <DropdownMenuItem onSelect={() => onPassword(member)}>
+              <KeyRound aria-hidden />
+              Temporary password
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => resend.mutate(member)}>
+              <Send aria-hidden />
+              Send invitation again
+            </DropdownMenuItem>
+          </>
+        )}
         {canUpdate && member.status !== "invited" && (
           <>
             <DropdownMenuSeparator />

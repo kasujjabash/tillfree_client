@@ -2,10 +2,12 @@
 
 import { Page, PageHeader } from "@/components/layout/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { isMockMode } from "@/config/env";
 import { useCurrentUser } from "@/features/authentication/auth-provider";
 import { BranchSwitcher } from "@/features/shell/components/branch-switcher";
 import { useWorkspace } from "@/features/workspace/workspace-provider";
 import { BusinessOverviewPanel } from "./business-overview";
+import { LiveOverview } from "./live-overview";
 import { HealthcareActions, HealthcareDashboard } from "./healthcare/healthcare-dashboard";
 
 function greeting(timeZone: string) {
@@ -19,11 +21,17 @@ function greeting(timeZone: string) {
  * and the member may view.
  */
 export function OverviewScreen() {
-  const { organisation, format } = useWorkspace();
+  const { organisation, format, can } = useWorkspace();
   const user = useCurrentUser();
   const firstName = user.full_name.trim().split(/\s+/)[0] ?? "";
   const hasBusiness = organisation.industries.includes("business");
   const hasHealthcare = organisation.industries.includes("healthcare");
+
+  // The server gives the healthcare totals to owners and clinical leads.
+  const designed = hasHealthcare && (isMockMode || can("healthcare.overview.view"));
+  // The business figures each need one of these; members with none get the short overview.
+  const figures = hasBusiness && ["finance.report.view", "business.sale.view", "inventory.stock.view"].some(can);
+  const business = isMockMode || figures ? <BusinessOverviewPanel /> : <LiveOverview />;
 
   const today = new Intl.DateTimeFormat(format.locale, {
     weekday: "short",
@@ -43,11 +51,11 @@ export function OverviewScreen() {
         actions={
           <>
             <BranchSwitcher />
-            {hasHealthcare && <HealthcareActions />}
+            {designed && <HealthcareActions />}
           </>
         }
       />
-      {hasBusiness && hasHealthcare ? (
+      {hasBusiness && designed ? (
         <Tabs defaultValue="healthcare" className="gap-4">
           <TabsList>
             <TabsTrigger value="healthcare" className="px-3">
@@ -61,13 +69,13 @@ export function OverviewScreen() {
             <HealthcareDashboard />
           </TabsContent>
           <TabsContent value="business">
-            <BusinessOverviewPanel />
+            {business}
           </TabsContent>
         </Tabs>
-      ) : hasHealthcare ? (
+      ) : designed ? (
         <HealthcareDashboard />
       ) : (
-        <BusinessOverviewPanel />
+        business
       )}
     </Page>
   );

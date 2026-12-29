@@ -120,7 +120,7 @@ export async function mockFetch(input: string, init: RequestInit): Promise<Respo
   const path = url.pathname.replace(/^\/api\/v1/, "");
   const method = (init.method ?? "GET").toUpperCase();
   const headers = new Headers(init.headers);
-  const body = init.body ? JSON.parse(String(init.body)) : undefined;
+  const body = init.body instanceof FormData ? init.body : init.body ? JSON.parse(String(init.body)) : undefined;
   const q = url.searchParams;
 
   // ── Authentication (public) ──
@@ -269,6 +269,15 @@ export async function mockFetch(input: string, init: RequestInit): Promise<Respo
     };
     members.unshift(member);
     return json(member, 201);
+  }
+
+  const invited = path.match(/^\/invitations\/([^/]+)\/(temporary-password|resend)\/$/);
+  if (invited && method === "POST") {
+    if (!can("organisations.membership.invite")) return forbidden();
+    if (!membersByOrganisation[orgId]?.some((m) => m.id === invited[1] && m.status === "invited")) return problem(404, "not_found", "Not found.");
+    if (invited[2] === "resend") return json({});
+    const password = crypto.randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase().match(/.{4}/g)!.join("-");
+    return json({ password, expires_at: new Date(Date.now() + 7 * 864e5).toISOString() }, 201);
   }
 
   if (path === "/overview/business/" && method === "GET") {

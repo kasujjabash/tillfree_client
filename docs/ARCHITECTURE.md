@@ -43,14 +43,14 @@ src/
 │   ├── ui/                       shadcn primitives (owned code, restyled through tokens)
 │   ├── layout/                   Page/PageHeader, CenteredLayout
 │   ├── tables/                   DataTable + controls (search, facet filter, sort header, columns), PaginationBar
-│   ├── charts/                   TrendChart, DonutChart, StackedBarChart + shared tooltip, legend, data table
+│   ├── charts/                   TrendChart, GroupedBarChart, DonutChart, Gauge + shared tooltip, legend, data table
 │   ├── data-display/             Panel (card with "View all"), StatCard
 │   ├── feedback/                 Empty, Error and Loading states, Spinner, StatusBadge
 │   └── brand/                    Logo
 ├── features/                     One folder per domain: api.ts (requests + hooks), types.ts, components/
 │   ├── shell/                    AppShell, sidebar, top bar, switchers, command menu
 │   ├── authentication/  account/  organisations/ (the user's own list)  workspace/ (active one)
-│   ├── onboarding/               new-organisation setup: draft state, step screens, module catalogue
+│   ├── onboarding/               new-organisation setup: draft state and current step (kept in the browser until the workspace exists), step screens, module catalogue
 │   ├── administration/           branches, roles, modules, subscription, integrations, settings, audit log
 │   ├── business/  healthcare/  records/ (shared list framework)
 │   ├── overview/  finance/  reports/  documents/  memberships/  notifications/
@@ -61,6 +61,7 @@ src/
 │   └── formatting/               money, numbers, dates, relative time (Intl)
 ├── hooks/                        use-debounced-value, use-pagination, use-mobile, use-reduced-motion
 ├── providers/                    QueryClient, Auth, Tooltip, Toaster
+├── live/                         Translates between the screens and the server's API, live mode only (§5)
 ├── mocks/                        SAMPLE DATA ONLY, loaded only in mock mode (§6)
 └── types/api.ts                  shared wire types
 ```
@@ -132,9 +133,30 @@ Most module pages are lists, and they all share one framework in `src/features/r
 | Cancellation | TanStack Query's `signal` is passed through to `fetch` |
 | Money | `{amount: string, currency}` stays a string all the way to `Intl.NumberFormat` (which accepts decimal strings exactly). No float arithmetic and no conversion |
 
+### Live mode and `src/live/`
+
+The server's API and the screens were designed separately, so their paths and field names differ. In live mode `lib/api/client.ts` hands each request to `src/live/index.ts`, which finds a route for it, calls the server and returns the shape the screen expects.
+
+- One file per area: account, organisation, people, healthcare, business, sales, stock and activity.
+- A path without a route answers `not_available`, and the screen says "Not available yet". Connecting a screen means adding its route.
+- `features/records/for-live.ts` removes columns, fields, filters and totals the server doesn't have, so nothing on screen is invented.
+- Connected: sign-in and two-step verification, sign-up, email links, invitations, onboarding, people, roles, branches, settings, modules, audit log, notifications, patients with consent, appointments, customers, products, suppliers, sales, invoices and stock.
+- The server keeps one record for a sale and an invoice, so both screens read `/invoices/`. A sale is saved first and then paid for the total the server worked out; the form's idempotency key is its `client_reference`, so a retry never sells twice. Stock levels are added up from the batches on hand (`src/live/stock.ts`).
+- Custom roles: `features/administration/role-access.ts` turns "No access / View only / View & edit" for an area into the server's permission codes. People can only pass on permissions they hold; the server enforces it.
+- Mobile money payments aren't connected: they need the organisation's MTN credentials on the server.
+- Not connected, though the server has endpoints: purchase orders, reports, files and mobile money.
+- The healthcare dashboard reads `/healthcare/overview/` (totals, never names; owners and clinical leads). Cards the server has no figures for stay off, and chosen modules that are not built say "Coming soon". The business dashboard reads `/reports/overview/`, where each block is null without its permission (`src/live/overview.ts`). Members with neither get `live-overview.tsx`.
+- Second step for patient information: owners use the authenticator app (`mfa_required`, `TwoStepNeeded`); other staff enter a code sent by email once per browser every 30 days (`email_code_required`, `EmailCodeForm`). Registering a patient asks one consent question (`consent-tick.tsx`); the server supplies the standard wording.
+- Patients (`features/healthcare/patients.ts`): the list, the register and edit form, and the profile have their own screens instead of the records framework. The list returns identity and contact details only. The server decides who can export and who can read clinical information, and the profile shows a "Restricted" note to everyone else. Nurses see only patients whose care team they are on.
+- The register form saves a draft on the server as it is filled in, and clears it once the patient is saved. Nothing is kept in the browser. The consent tick and chosen files are not part of the draft.
+- Files: `apiRequest` sends a `FormData` body as it is, and `file: true` returns a `Blob` (documents, the list export).
+- The Laboratory, Medicines & Delivery and Billing tabs on a profile say "Not available yet", because the server doesn't link results, medicines or invoices to a patient.
+- Temporary passwords (`features/memberships/components/temporary-password.tsx`): shown once to the person inviting. Signing in with one returns an invitation token instead of a session, and the app opens `/accept-invitation#token=…` so the person chooses their own password.
+- Not on the server yet: expenses, tasks, home care, laboratory, medicines, clinical records, rota and healthcare billing.
+
 ## 6. Mock mode (sample data)
 
-The backend's Phase 2 endpoints don't exist yet, so `NEXT_PUBLIC_API_MODE=mock` swaps the transport in `lib/api/client.ts` for `src/mocks/transport.ts`.
+`NEXT_PUBLIC_API_MODE=mock` lets the client run without the server. It swaps the transport in `lib/api/client.ts` for `src/mocks/transport.ts`.
 
 - It enforces the documented contract, so the real code paths run. It requires the bearer token, resolves `X-Organisation-ID` (404 for non-members), returns 403 for missing permissions, uses page-number pagination, and sends problem+json errors.
 - It is loaded with a dynamic `import()`, so live builds contain no sample data.
@@ -161,7 +183,7 @@ The server docs don't yet define these. The client is written against the shapes
 6. **Page-number pagination for browsable lists.** The server's default is `CursorPagination`, which has no total, so numbered pages can't be shown. Lists like memberships need a `PageNumberPagination` class (page size 25, max 100, `invalid_page` 404 past the end). Cursor pagination stays right for feeds and very large tables.
 7. **`GET /api/v1/finance/summary/?period=&branch=`** (tenant, `finance.report.view`, module `platform.finance`). Profit and loss for `this_month`, `last_month`, `this_quarter` or `this_year` against the previous period of the same length: totals, gross profit, net result (negative = loss), receivables, payables, the last 12 months, and statement lines from the organisation's own chart of accounts. Shape in `features/finance/types.ts`.
 8. **Healthcare overview** is the same for every kind of provider (home care, clinic, hospital). Each block is null when the organisation lacks the module or the member the permission (see `features/overview/types.ts`). It needs two more endpoints: `GET /healthcare/calendar/?month=&branch=` for the calendar, and `GET /navigation/counts/` for the sidebar badges.
-9. **Overview chart data:** `sales_by_month`, `expenses_this_month`, `stock_alerts` (+ `stock_alerts_total`), `recent_sales_total_today` on the business overview (see `features/overview/types.ts`).
+9. **Overview chart data:** `sales_by_month`, `expenses_this_month`, `stock_alerts` (+ `stock_alerts_total`) on the business overview (see `features/overview/types.ts`).
 11. **Module list endpoints.** Every module list follows one contract:
     - `GET {endpoint}?search=&ordering=&page=&page_size=&branch=&<filter>=…` returns `Paginated<T>`.
     - `GET {endpoint}summary/?branch=` returns the key figures, with money as `{amount, currency}`.
@@ -220,10 +242,11 @@ Tables use tabular numbers.
 - `Page`, `PageHeader`, `SectionHeader`: the page structure is always title → description → primary action → toolbar → content
 - `StatCard`: one key figure with a tinted icon and its context (trend vs a comparison, or a detail line), linking to where it is acted on
 - `Panel`: the dashboard card, with an optional "View all" link and a footer ("Showing 5 of 37")
-- Charts: `TrendChart` (this period against last year, one axis), `DonutChart` (part-to-whole, at most five parts plus Other), `StackedBarChart`. Entry animations are skipped with reduced motion
+- Charts: `TrendChart` (this period against last year, one axis), `DonutChart` (part-to-whole, at most five parts plus Other), `GroupedBarChart` (measures side by side) and `Gauge` (one share). They share one look and pace, set in `chart-parts.tsx`: thick smooth lines over a soft wash, dashed guides, rounded gradient bars and rings that grow in. Hovering picks out a point, bar or part, and legend entries switch series off. Entry animations are skipped with reduced motion
+- Icons: Lucide only, drawn with the same 1.5px line at every size (14, 16 or 20px). A tile is always `IconChip`: one shape, one colour, 32 or 40px. State is told by badges and text, not by the icon's colour
 - `Ring`, `IconChip` and `PersonAvatar`: the dashboard's donut, tinted title icon and initials
 - `Spinner`: the circular loading indicator, used on the loading screen, in buttons and in tables
-- `DataTable` and its controls
+- `DataTable` and its controls; `dense` narrows the cells for lists with many columns. `PillTabs` are the rounded tabs above a list or a profile
 - `StatusBadge` and `StatusDot`: always text plus a dot, never colour alone
 - `EmptyState` and `ErrorState`: one sentence, one action; errors show the request reference
 
@@ -245,7 +268,7 @@ Tables use tabular numbers.
 ## 9. Healthcare and privacy in the UI
 
 - Overviews show no clinical detail (diagnoses, notes or results). Patient names appear only when the API returns them, and a **"Hide patient names"** control covers shared or public screens.
-- Patient data never goes into URLs, localStorage or notifications. The only values in browser storage are the last organisation slug, branch ids per organisation, and the sidebar state.
+- Patient data never goes into URLs, localStorage or notifications. A profile's address, and the QR code that opens it, hold only the record's internal id; the name in the breadcrumb is set by the screen (`features/shell/breadcrumb-detail.ts`). The only values in browser storage are the last organisation slug, branch ids per organisation, and the sidebar state.
 - Granting a clinical role shows a warning that the grant is audited and owners are notified (matching 05 §6).
 - Healthcare screens beyond the overview wait for the clinical sign-off the backend roadmap requires (10 §1, Phase 5).
 

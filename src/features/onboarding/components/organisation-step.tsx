@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { z } from "zod";
 
+import { ErrorText } from "@/components/feedback/error-text";
 import { pill, SelectField, TextField } from "@/components/forms/soft-fields";
 import { COUNTRIES, ORGANISATION_SIZES, ORGANISATION_TYPES } from "../catalogue";
 import { useOnboarding } from "../onboarding-provider";
@@ -106,12 +107,10 @@ function LogoUpload({ name }: { name: string }) {
       </span>
       <div className="min-w-[180px] flex-1">
         <p className="text-[14px] font-medium">Organisation logo</p>
-        <p className={error ? "text-[12.5px] text-destructive" : "text-[12.5px] text-muted-foreground"} role={error ? "alert" : undefined}>
-          {error ?? "PNG or SVG, at least 256 × 256 px. Initials used until uploaded."}
-        </p>
+        {error ? <ErrorText className="mt-0.5">{error}</ErrorText> : <p className="text-[12.5px] text-muted-foreground">PNG or SVG, at least 256 × 256 px. Initials used until uploaded.</p>}
       </div>
       <button type="button" className={pill("outline")} onClick={() => input.current?.click()}>
-        <Upload className="size-[18px]" aria-hidden />
+        <Upload className="size-4" aria-hidden />
         {preview ? "Change logo" : "Upload logo"}
       </button>
       <input

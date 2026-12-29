@@ -1,16 +1,21 @@
 "use client";
 
-import { Banknote, HandCoins, ShoppingBasket, ShoppingCart, Smartphone, TrendingUp } from "lucide-react";
+import { Banknote, Coins, HandCoins, ShoppingBasket, ShoppingCart, Smartphone, TrendingUp } from "lucide-react";
 
 import { TrendChart } from "@/components/charts/trend-chart";
 import { Panel, PanelBody, PanelHeader } from "@/components/data-display/panel";
 import { StatusBadge, type StatusTone } from "@/components/feedback/status-badge";
 import { SortableHeader } from "@/components/tables/data-table-controls";
 import { Skeleton } from "@/components/ui/skeleton";
+import { isMockMode } from "@/config/env";
 import { RecordsScreen } from "@/features/records/components/records-screen";
+import { forLive } from "@/features/records/for-live";
 import type { RecordContext, RecordScreenConfig, RecordSummary } from "@/features/records/types";
+import { useWorkspace } from "@/features/workspace/workspace-provider";
 import { formatDateTime, formatMoney } from "@/lib/formatting";
 import type { Money } from "@/types/api";
+import { InvoiceActions, LiveInvoiceDetail } from "./live-invoice-detail";
+import { customerField, linesField } from "./pickers";
 import { count, LineItemsTable, PAYMENT_METHOD, paymentMethodOptions, type LineItem, type PaymentMethod, type RecordRef } from "./shared";
 
 export interface Sale {
@@ -22,16 +27,20 @@ export interface Sale {
   branch: RecordRef;
   cashier: string;
   items: LineItem[];
-  items_count: number;
+  /** Null in a list that doesn't say. */
+  items_count: number | null;
   subtotal: Money;
   discount: Money;
   /** VAT included in the total. */
   vat: Money;
   total: Money;
-  payment_method: PaymentMethod;
+  amount_paid?: Money;
+  balance?: Money;
+  /** Null in a list that doesn't say. */
+  payment_method: PaymentMethod | null;
   /** Mobile money or card transaction reference. */
   payment_reference: string | null;
-  status: "completed" | "unpaid" | "refunded" | "voided";
+  status: "completed" | "partly_paid" | "unpaid" | "refunded" | "voided";
 }
 
 export interface SalesDay {
@@ -42,10 +51,14 @@ export interface SalesDay {
 
 const STATUS: Record<Sale["status"], { label: string; tone: StatusTone }> = {
   completed: { label: "Paid", tone: "success" },
+  partly_paid: { label: "Partly paid", tone: "warning" },
   unpaid: { label: "Unpaid", tone: "warning" },
   refunded: { label: "Refunded", tone: "neutral" },
   voided: { label: "Voided", tone: "danger" },
 };
+
+/** The server's sales report always covers every branch the member can see. */
+const everyBranch = (ctx: RecordContext) => (!isMockMode && ctx.branches.length > 1 ? " · all branches" : "");
 
 function SalesTrend({ summary, ctx }: { summary: RecordSummary | undefined; ctx: RecordContext }) {
   const days = (summary?.daily as unknown as SalesDay[] | undefined) ?? undefined;
@@ -53,7 +66,7 @@ function SalesTrend({ summary, ctx }: { summary: RecordSummary | undefined; ctx:
   const compact = new Intl.NumberFormat(ctx.format.locale, { notation: "compact", maximumFractionDigits: 1 });
   return (
     <Panel aria-labelledby="sales-trend-title">
-      <PanelHeader titleId="sales-trend-title" icon={TrendingUp} title="Daily sales" caption={`Last 14 days, in ${ctx.currency}`} />
+      <PanelHeader titleId="sales-trend-title" icon={TrendingUp} title="Daily sales" caption={`Last 14 days, in ${ctx.currency}${everyBranch(ctx)}`} />
       <PanelBody>
         {!days ? (
           <Skeleton className="h-[230px] w-full" />
@@ -95,10 +108,10 @@ const config: RecordScreenConfig<Sale> = {
     ],
   },
   stats: [
-    { key: "today_total", label: "Sales today", icon: ShoppingCart, tint: "blue", detail: (s) => count(s.today_count, "sale") },
-    { key: "week_total", label: "Last 7 days", icon: Banknote, tint: "green", detail: (s, ctx) => `Average sale ${s.avg_sale ? formatMoney(s.avg_sale as Money, ctx.format) : "—"}` },
-    { key: "unpaid", label: "Sold on account", icon: HandCoins, tint: "amber", detail: (s) => `${count(s.unpaid_count, "sale")} not yet paid` },
-    { key: "mobile_share", label: "Paid by mobile money", icon: Smartphone, tint: "violet", kind: "percent", detail: () => "Share of value, last 7 days" },
+    { key: "today_total", label: "Sales today", icon: ShoppingCart, detail: (s) => count(s.today_count, "sale") },
+    { key: "week_total", label: "Last 7 days", icon: Banknote, detail: (s, ctx) => `Average sale ${s.avg_sale ? formatMoney(s.avg_sale as Money, ctx.format) : "—"}` },
+    { key: "unpaid", label: "Sold on account", icon: HandCoins, detail: (s) => `${count(s.unpaid_count, "sale")} not yet paid` },
+    { key: "mobile_share", label: "Paid by mobile money", icon: Smartphone, kind: "percent", detail: () => "Share of value, last 7 days" },
   ],
   insights: (summary, ctx) => <SalesTrend summary={summary} ctx={ctx} />,
   columns: (ctx) => [
@@ -110,9 +123,7 @@ const config: RecordScreenConfig<Sale> = {
       cell: ({ row }) => (
         <div className="min-w-0">
           <p className="truncate font-medium tabular-nums">{row.original.number}</p>
-          <p className="truncate text-meta text-muted-foreground">
-            {row.original.items_count} {row.original.items_count === 1 ? "item" : "items"}
-          </p>
+          {row.original.items_count !== null && <p className="truncate text-meta text-muted-foreground">{count(row.original.items_count, "item")}</p>}
         </div>
       ),
     },
@@ -130,7 +141,7 @@ const config: RecordScreenConfig<Sale> = {
     },
     { id: "branch", meta: { label: "Branch" }, header: "Branch", cell: ({ row }) => <span className="text-muted-foreground">{row.original.branch.name}</span> },
     { id: "cashier", meta: { label: "Cashier" }, header: "Cashier", cell: ({ row }) => <span className="text-muted-foreground">{row.original.cashier}</span> },
-    { id: "payment_method", meta: { label: "Payment" }, header: "Payment", cell: ({ row }) => <span className="whitespace-nowrap">{PAYMENT_METHOD[row.original.payment_method]}</span> },
+    { id: "payment_method", meta: { label: "Payment" }, header: "Payment", cell: ({ row }) => <span className="whitespace-nowrap">{row.original.payment_method ? PAYMENT_METHOD[row.original.payment_method] : "—"}</span> },
     {
       id: "total",
       meta: { label: "Total" },
@@ -184,7 +195,7 @@ const config: RecordScreenConfig<Sale> = {
       {
         title: "Payment",
         items: [
-          { label: "Method", value: PAYMENT_METHOD[s.payment_method] },
+          { label: "Method", value: s.payment_method ? PAYMENT_METHOD[s.payment_method] : "—" },
           { label: "Reference", value: s.payment_reference ?? "—" },
           { label: "Customer", value: s.customer?.name ?? "Walk-in" },
           { label: "Cashier", value: s.cashier },
@@ -211,6 +222,66 @@ const config: RecordScreenConfig<Sale> = {
   emptyDescription: "Sales from the till and on account will show here.",
 };
 
+const LIVE_PAYMENTS = paymentMethodOptions(["mtn_momo", "airtel_money"]);
+
+const live = forLive(config, {
+  without: { columns: ["cashier", "payment_method"] },
+  config: {
+    description: "Every sale at the counter and on account, and whether it is paid.",
+    searchable: false,
+    defaultColumnVisibility: {},
+    tabs: {
+      key: "status",
+      options: [
+        { value: null, label: "All sales" },
+        { value: "paid", label: "Paid" },
+        { value: "issued", label: "Unpaid" },
+        { value: "partially_paid", label: "Partly paid" },
+        { value: "refunded", label: "Refunded" },
+      ],
+    },
+    create: {
+      label: "Record sale",
+      permission: "business.sale.create",
+      title: "Record a sale",
+      description: "Stock goes down as soon as the sale is saved.",
+      submitLabel: "Record sale",
+      success: (s) => `Sale ${(s as Sale).number} recorded`,
+      warning: (s) => (s as { warning?: string | null }).warning,
+      fields: [
+        linesField,
+        { name: "payment_method", label: "Payment", type: "select", required: true, defaultValue: "cash", options: LIVE_PAYMENTS },
+        { name: "branch_id", label: "Branch", type: "select", required: true, options: "branches" },
+        customerField({ placeholder: "Walk-in", description: "Needed when selling on account." }),
+        { name: "payment_reference", label: "Payment reference", type: "text", placeholder: "Card or bank reference", wide: true },
+      ],
+    },
+    detail: {
+      title: (s) => `Sale ${s.number}`,
+      subtitle: (s, ctx) => `${formatDateTime(s.sold_at, ctx.format)} · ${s.branch.name}`,
+      status: (s) => <StatusBadge tone={STATUS[s.status].tone}>{STATUS[s.status].label}</StatusBadge>,
+      sections: () => [{ title: "Items", items: (s) => <LiveInvoiceDetail id={s.id} /> }],
+      actions: (s, { close }) => <InvoiceActions id={s.id} onDone={close} />,
+    },
+    emptyDescription: "Sales at the counter and on account will show here.",
+  },
+});
+
+/** The figures come from the finance report, which has its own permission. */
+const liveWithFigures: typeof live = isMockMode
+  ? live
+  : {
+      ...live,
+      insights: config.insights,
+      stats: [
+        { key: "today_total", label: "Sales today", icon: ShoppingCart, detail: (s, ctx) => `${count(s.today_count, "sale")}${everyBranch(ctx)}` },
+        { key: "week_total", label: "Last 7 days", icon: Banknote, detail: (s, ctx) => `${count(s.week_count, "sale")}${everyBranch(ctx)}` },
+        { key: "week_received", label: "Money received", icon: HandCoins, detail: () => "Last 7 days, before refunds" },
+        { key: "week_profit", label: "Gross profit", icon: Coins, detail: (s) => (s.week_profit ? "Last 7 days, after cost of goods" : "Needs permission to see costs") },
+      ],
+    };
+
 export function SalesScreen() {
-  return <RecordsScreen config={config} />;
+  const { can } = useWorkspace();
+  return <RecordsScreen config={can("finance.report.view") ? liveWithFigures : live} />;
 }

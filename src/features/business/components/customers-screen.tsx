@@ -2,9 +2,11 @@
 
 import { Contact, HandCoins, UserPlus, Users } from "lucide-react";
 
+import { isMockMode } from "@/config/env";
 import { StatusBadge, type StatusTone } from "@/components/feedback/status-badge";
 import { SortableHeader } from "@/components/tables/data-table-controls";
 import { RecordsScreen } from "@/features/records/components/records-screen";
+import { forLive } from "@/features/records/for-live";
 import type { RecordScreenConfig } from "@/features/records/types";
 import { formatDate, formatMoney, formatNumber } from "@/lib/formatting";
 import type { Money } from "@/types/api";
@@ -54,10 +56,10 @@ const config: RecordScreenConfig<Customer> = {
   ],
   tabs: { key: "has_balance", options: [{ value: null, label: "All customers" }, { value: "yes", label: "Owe money" }] },
   stats: [
-    { key: "total", label: "Customers", icon: Users, tint: "blue", detail: (s) => `${s.active ?? 0} active` },
-    { key: "new_this_month", label: "New this month", icon: UserPlus, tint: "green", detail: () => "Added since the 1st" },
-    { key: "receivable", label: "Owed to you", icon: HandCoins, tint: "amber", detail: (s) => `${s.with_balance ?? 0} customers with a balance` },
-    { key: "avg_spend", label: "Average spend", icon: Contact, tint: "violet", detail: () => "Per customer, all time" },
+    { key: "total", label: "Customers", icon: Users, detail: (s) => `${s.active ?? 0} active` },
+    { key: "new_this_month", label: "New this month", icon: UserPlus, detail: () => "Added since the 1st" },
+    { key: "receivable", label: "Owed to you", icon: HandCoins, detail: (s) => `${s.with_balance ?? 0} customers with a balance` },
+    { key: "avg_spend", label: "Average spend", icon: Contact, detail: () => "Per customer, all time" },
   ],
   columns: (ctx) => [
     {
@@ -69,7 +71,8 @@ const config: RecordScreenConfig<Customer> = {
         <div className="min-w-0">
           <p className="truncate font-medium">{row.original.name}</p>
           <p className="truncate text-meta text-muted-foreground">
-            {row.original.code} · {KIND[row.original.kind]}
+            {row.original.code && `${row.original.code} · `}
+            {KIND[row.original.kind]}
           </p>
         </div>
       ),
@@ -112,7 +115,7 @@ const config: RecordScreenConfig<Customer> = {
     label: "Add customer",
     permission: "business.customer.create",
     title: "Add a customer",
-    description: "Customers can buy on account once they have a credit limit.",
+    description: isMockMode ? "Customers can buy on account once they have a credit limit." : undefined,
     submitLabel: "Add customer",
     success: (c) => `${(c as Customer).name} added`,
     fields: [
@@ -166,6 +169,34 @@ const config: RecordScreenConfig<Customer> = {
   emptyDescription: "Add the people and businesses you sell to so you can track what they buy and owe.",
 };
 
+const screen = forLive(config, {
+  without: { columns: ["branch", "total_spent", "balance", "last_purchase_at"], fields: ["branch_id", "credit_limit"] },
+  config: {
+    description: "Everyone you sell to.",
+    searchPlaceholder: "Search by name or phone",
+    defaultColumnVisibility: {},
+    renderMobileRow: (c) => (
+      <div className="px-3 py-2.5">
+        <p className="truncate font-medium">{c.name}</p>
+        <p className="mt-0.5 truncate text-meta text-muted-foreground">{c.phone_e164 ?? c.email ?? KIND[c.kind]}</p>
+      </div>
+    ),
+  },
+  detail: {
+    subtitle: (c) => KIND[c.kind],
+    sections: (c, ctx) => [
+      {
+        title: "Contact",
+        items: [
+          { label: "Phone", value: c.phone_e164 ?? "—" },
+          { label: "Email", value: c.email ?? "—" },
+          { label: "Customer since", value: formatDate(c.created_at, ctx.format) },
+        ],
+      },
+    ],
+  },
+});
+
 export function CustomersScreen() {
-  return <RecordsScreen config={config} />;
+  return <RecordsScreen config={screen} />;
 }

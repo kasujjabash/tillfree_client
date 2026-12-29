@@ -2,18 +2,18 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { Spinner } from "@/components/feedback/spinner";
 import { pill, TextField } from "@/components/forms/soft-fields";
-import { legalUrl } from "@/config/env";
+import { isMockMode, legalUrl } from "@/config/env";
 import { describeError, isApiError } from "@/lib/api/errors";
 import { register as registerAccount } from "../api";
 import { useAuth } from "../auth-provider";
 import { FormAlert } from "./auth-panel";
+import { CheckYourEmail } from "./check-your-email";
 import { GoogleButton, OrDivider } from "./google-button";
 
 /** Names what the password still needs, e.g. "Add a number or symbol · 12 to 20 characters." */
@@ -48,7 +48,7 @@ type Values = z.infer<typeof schema>;
 
 export function SignUpForm() {
   const { signIn } = useAuth();
-  const router = useRouter();
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { phone: "", full_name: "", email: "", password: "" } });
   const { errors, isSubmitting } = form.formState;
@@ -67,14 +67,17 @@ export function SignUpForm() {
       }
       return;
     }
+    // The server wants the email confirmed before an organisation can be created.
+    if (!isMockMode) return setSentTo(email);
     try {
       // RedirectIfAuthenticated opens the first setup step once status flips.
       await signIn({ email, password });
-    } catch {
-      // The account exists but can't sign in yet: the live server wants the email confirmed first.
-      router.push("/sign-in?reason=confirm_email");
+    } catch (error) {
+      setFormError(describeError(error));
     }
   }
+
+  if (sentTo) return <CheckYourEmail email={sentTo} />;
 
   return (
     <div className="m-auto w-full max-w-[448px] px-1 py-8">

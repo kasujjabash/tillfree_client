@@ -5,8 +5,9 @@ import { ChevronRight, Plus } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 
+import { Panel } from "@/components/data-display/panel";
 import { StatCard } from "@/components/data-display/stat-card";
-import { EmptyState, StateAction } from "@/components/feedback/states";
+import { EmptyState, ErrorState, StateAction } from "@/components/feedback/states";
 import { Page, PageHeader } from "@/components/layout/page";
 import { DataTable } from "@/components/tables/data-table";
 import { ColumnVisibilityMenu, FacetFilter, TableSearch } from "@/components/tables/data-table-controls";
@@ -71,7 +72,9 @@ export function RecordsScreen<T>({ config, headerActions }: { config: RecordScre
 
   const filterConfigs = typeof config.filters === "function" ? config.filters(ctx) : (config.filters ?? []);
   const filtered = Boolean(debouncedSearch || Object.values(filters).some((v) => v.length));
-  const canCreate = config.create && (!config.create.permission || can(config.create.permission));
+  // Nothing works on a page the server doesn't serve yet, so only its title and that message show.
+  const unavailable = isApiError(list.error) && ["not_available", "mfa_required", "email_code_required"].includes(list.error.code);
+  const canCreate = !unavailable && config.create && (!config.create.permission || can(config.create.permission));
 
   const columns = useMemo<ColumnDef<T, unknown>[]>(() => {
     const cols = config.columns(ctx).map((c) =>
@@ -104,6 +107,7 @@ export function RecordsScreen<T>({ config, headerActions }: { config: RecordScre
         title={config.title}
         description={description}
         actions={
+          !unavailable &&
           (headerActions || canCreate) && (
             <>
               {headerActions}
@@ -118,14 +122,13 @@ export function RecordsScreen<T>({ config, headerActions }: { config: RecordScre
         }
       />
 
-      {config.stats && config.stats.length > 0 && (
+      {!unavailable && config.stats && config.stats.length > 0 && (
         <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {config.stats.map((stat) => (
             <StatCard
               key={stat.key}
               label={stat.label}
               icon={stat.icon}
-              tint={stat.tint}
               loading={summary.isPending}
               value={summary.data ? formatStat(stat, summary.data[stat.key], ctx) : "—"}
               detail={summary.data && stat.detail ? stat.detail(summary.data, ctx) : undefined}
@@ -134,9 +137,9 @@ export function RecordsScreen<T>({ config, headerActions }: { config: RecordScre
         </div>
       )}
 
-      {config.insights && <div className="mb-6">{config.insights(summary.data, ctx)}</div>}
+      {!unavailable && config.insights && <div className="mb-6">{config.insights(summary.data, ctx)}</div>}
 
-      {config.tabs && (
+      {!unavailable && config.tabs && (
         <Tabs value={tab} onValueChange={setTab} className="mb-3">
           <TabsList className="h-9 max-w-full justify-start overflow-x-auto">
             {config.tabs.options.map((o) => (
@@ -148,6 +151,11 @@ export function RecordsScreen<T>({ config, headerActions }: { config: RecordScre
         </Tabs>
       )}
 
+      {unavailable ? (
+        <Panel>
+          <ErrorState error={list.error} />
+        </Panel>
+      ) : (
       <DataTable<T>
         label={config.title}
         columns={columns}
@@ -164,7 +172,7 @@ export function RecordsScreen<T>({ config, headerActions }: { config: RecordScre
         onRowClick={config.detail ? setOpenRow : undefined}
         toolbar={(table) => (
           <>
-            <TableSearch value={search} onChange={setSearch} placeholder={config.searchPlaceholder} />
+            {config.searchable !== false && <TableSearch value={search} onChange={setSearch} placeholder={config.searchPlaceholder} />}
             {filterConfigs.map((f) => (
               <FacetFilter
                 key={f.key}
@@ -196,6 +204,7 @@ export function RecordsScreen<T>({ config, headerActions }: { config: RecordScre
           page: page.page,
           pageSize: page.pageSize,
           count: list.data?.count ?? 0,
+          more: list.data?.more,
           onPageChange: page.setPage,
           onPageSizeChange: page.setPageSize,
           noun: config.noun,
@@ -230,6 +239,7 @@ export function RecordsScreen<T>({ config, headerActions }: { config: RecordScre
           )
         }
       />
+      )}
 
       {config.create && <RecordFormDialog endpoint={config.endpoint} config={config.create} open={createOpen && Boolean(canCreate)} onOpenChange={setCreateOpen} />}
       {config.detail && <RecordDetailSheet row={openRow} config={config.detail} ctx={ctx} onClose={() => setOpenRow(null)} />}

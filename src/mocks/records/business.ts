@@ -836,7 +836,7 @@ const invoiceResource: MockResource<Invoice> = {
     const open = rows.filter(isOpen);
     const overdue = rows.filter((i) => i.status === "overdue");
     const month = monthStartKey();
-    const issued = rows.filter((i) => i.issued_on >= month && i.status !== "draft" && i.status !== "void");
+    const issued = rows.filter((i) => (i.issued_on ?? "") >= month && i.status !== "draft" && i.status !== "void");
     return {
       outstanding: sumMoney(open.map((i) => i.balance)),
       open_count: open.length,

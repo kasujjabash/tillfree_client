@@ -5,11 +5,15 @@
  * with the same rules the real API applies (module entitlement, permission,
  * branch scope, page-number pagination, validation errors).
  */
+import type { Appointment } from "@/features/healthcare/components/appointments-screen";
+import type { PatientRecord } from "@/features/healthcare/patients";
 import type { Paginated, WorkspaceAccess } from "@/types/api";
+import { membersByOrganisation } from "../data";
 import { createdOrganisation } from "../onboarding";
 import { businessResources } from "./business";
 import { KIJANI_ID, KIRABO_ID } from "./helpers";
 import { healthcareResources } from "./healthcare";
+import { countPatients, handleDraft, handlePatientPart, patientsCsv } from "./patients";
 import { platformResources } from "./platform";
 
 export interface CreateContext {
@@ -34,6 +38,8 @@ export interface MockResource<T = any> {
   search: (row: T) => (string | null | undefined)[];
   /** Query parameter → the row's value(s) for that filter. */
   filters?: Record<string, (row: T) => string | string[] | null | undefined>;
+  /** Any other condition on the query. */
+  where?: (row: T, query: URLSearchParams) => boolean;
   /** Ordering field → sortable value. */
   sort?: Record<string, (row: T) => string | number | null | undefined>;
   /** Branch id of the row, for ?branch= and branch-scoped members. null = organisation-wide. */
@@ -95,6 +101,36 @@ function compare(a: string | number | null | undefined, b: string | number | nul
   return String(a).localeCompare(String(b), undefined, { numeric: true });
 }
 
+const PATIENTS = "/healthcare/patients/";
+
+/** The patient endpoints beyond the plain list: counts, export, drafts and everything about one patient. */
+function handlePatients(path: string, method: string, q: URLSearchParams, body: unknown, orgId: string, access: WorkspaceAccess): Response | null {
+  const can = (permission: string) => access.permissions.includes(permission);
+  if (path === "/healthcare/patient-draft/" && can("healthcare.patient.create")) {
+    const draft = handleDraft(method, body, orgId);
+    return draft ? json(draft) : new Response(null, { status: 204 });
+  }
+  if (!path.startsWith(PATIENTS) || path === PATIENTS) return null;
+  const rowsOf = <T>(endpoint: string) => (rowsFor(RESOURCES.find((r) => r.endpoint === endpoint)!, orgId) ?? []) as T[];
+  if (!can("healthcare.patient.read")) return problem(403, "permission_denied", "You do not have permission to perform this action.");
+  const permitted = access.branches.map((b) => b.id);
+  const branch = q.get("branch");
+  const rows = rowsOf<PatientRecord>(PATIENTS).filter((p) => !p.branch || (branch ? p.branch.id === branch : access.all_branches || permitted.includes(p.branch.id)));
+  const [id, ...rest] = path.slice(PATIENTS.length, -1).split("/");
+  if (id === "counts") return json(countPatients(rows));
+  if (id === "export") {
+    const ids = (body as { ids?: string[] } | undefined)?.ids;
+    return json(patientsCsv(ids ? rows.filter((p) => ids.includes(p.id)) : rows));
+  }
+  const patient = rows.find((p) => p.id === decodeURIComponent(id));
+  if (!patient) return problem(404, "not_found", "Not found.");
+  const store = { appointments: rowsOf<Appointment>("/healthcare/appointments/"), members: membersByOrganisation[orgId] ?? [], branches: access.branches };
+  const answer = handlePatientPart(patient, rest.join("/"), method, body, store, can("healthcare.clinical_info.view"));
+  if (answer === undefined) return problem(404, "not_found", "Not found.");
+  if (answer instanceof Blob) return new Response(answer);
+  return answer === null ? new Response(null, { status: 204 }) : json(answer, method === "POST" ? 201 : 200);
+}
+
 /** Returns a Response when the path belongs to a registered resource, otherwise null. */
 export function handleRecords(
   path: string,
@@ -104,6 +140,8 @@ export function handleRecords(
   orgId: string,
   access: WorkspaceAccess,
 ): Response | null {
+  const patient = handlePatients(path, method, q, body, orgId, access);
+  if (patient) return patient;
   const isSummary = path.endsWith("/summary/");
   const endpoint = isSummary ? path.slice(0, -"summary/".length) : path;
   const resource = RESOURCES.find((r) => r.endpoint === endpoint);
@@ -145,6 +183,7 @@ export function handleRecords(
   const search = (q.get("search") ?? "").trim().toLowerCase();
   let rows = scoped.filter((row) => {
     if (search && !resource.search(row).some((s) => s?.toLowerCase().includes(search))) return false;
+    if (resource.where && !resource.where(row, q)) return false;
     for (const [key, get] of Object.entries(resource.filters ?? {})) {
       const wanted = q.getAll(key);
       if (!wanted.length) continue;

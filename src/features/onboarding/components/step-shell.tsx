@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+import { FullPageLoader } from "@/components/feedback/full-page-loader";
 import { Spinner } from "@/components/feedback/spinner";
 import { pill } from "@/components/forms/soft-fields";
 import { SplitLayout } from "@/components/layout/split-layout";
@@ -40,7 +41,7 @@ export function StepShell({
   useEffect(() => {
     if (missing) router.replace("/onboarding/organisation");
   }, [missing, router]);
-  if (missing) return null;
+  if (missing) return <FullPageLoader label="Opening setup" />;
 
   return (
     <SplitLayout stage={step === 6 ? "team" : "workspace"}>
@@ -58,7 +59,7 @@ export function StepShell({
         <div className="mt-6 flex-1">{children}</div>
         <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-3">
           <Link href={back} className={pill("outline")}>
-            <ArrowLeft className="size-[18px]" aria-hidden />
+            <ArrowLeft className="size-4" aria-hidden />
             Back
           </Link>
           <div className="flex flex-wrap items-center gap-3">
@@ -68,7 +69,7 @@ export function StepShell({
               </span>
             )}
             <button type="submit" disabled={busy} className={pill()}>
-              {busy ? <Spinner size={16} className="text-current" /> : <ChevronRight className="size-[18px]" aria-hidden />}
+              {busy ? <Spinner size={16} className="text-current" /> : <ChevronRight className="size-4" aria-hidden />}
               {action}
             </button>
           </div>
